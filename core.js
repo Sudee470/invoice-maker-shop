@@ -1,4 +1,6 @@
 "use strict";
+// Always use the secure address.
+if (location.protocol === "http:" && location.hostname.endsWith("invoicemaker.shop")) location.replace("https:" + location.href.slice(5));
 const $ = id => document.getElementById(id);
 const make = (tag, text, cls, more) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return Object.assign(n, more || {}); };
 // Reads 1200, 1,200.50, $1 200 and 12,5 the way people mean them.
