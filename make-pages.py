@@ -420,6 +420,8 @@ page("404", "Page not found", "This page doesn’t exist.", "Page not found", ""
 
 (HERE / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"<url><loc>{u}</loc><lastmod>{date.today()}</lastmod></url>\n" for u in listed) + "</urlset>\n")
 (HERE / "_redirects").write_text("/invoice-maker / 301\n/invoice-generator / 301\n/estimate-maker /quote-maker 301\n/invoice-templates /invoice-template 301\n/receipt-template /receipt-maker 301\n/quote-template /quote-maker 301\n")
+# no-transform stops Cloudflare from adding its own visitor counter to the pages.
+(HERE / "_headers").write_text("/*\n  Cache-Control: public, max-age=0, must-revalidate, no-transform\n  Strict-Transport-Security: max-age=31536000\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n")
 (HERE / "icon.svg").write_text(LOGO.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '))
 (HERE / "site.webmanifest").write_text(json.dumps({"name": NAME, "short_name": "Invoice Maker", "description": "Invoices, quotes, receipts and price calculators.", "start_url": "/", "display": "standalone", "background_color": "#eefaf3", "theme_color": "#0b7a55", "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}, {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}, indent=1))
 (HERE / f"{INDEXNOW}.txt").write_text(INDEXNOW)
