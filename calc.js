@@ -37,6 +37,24 @@ const TOOLS = {
     if (get <= 0) return { ask: "The fee is more than the payment. Try a bigger amount." };
     return { big: cash(m === "get" ? pays : get), said: m === "get" ? `is what to charge, so you receive ${cash(get)} after the fee.` : `is what reaches you. The fee is ${cash(fee)}.`, parts: [["You receive", get, cash(get), 1], ["Fee", fee, cash(fee), 2]], rows: [["Customer pays", cash(pays)], ["Fee", cash(fee)], ["You receive", cash(get)], ["Real cost of this payment", tidy(fee / pays * 100, 2) + "%"], ["Fees on 10 like this", cash(fee * 10)]] };
   },
+  tax() {
+    const x = v("amount"), m = mode(), where = $("place").value; if ($("place").dataset.was !== where) { $("place").dataset.was = where; if (where !== "own") { const [a, b] = where.split("+"); $("first").value = a.trim(); $("second").value = (b || "0").trim(); } }
+    const a = z("first"), b = z("second"); if (!(x > 0)) return { ask: "Type an amount to see the tax." };
+    const all = 1 + (a + b) / 100, before = m === "add" ? x : Math.round(x / all * 100) / 100, r = n => Math.round(before * n + 1e-7) / 100, first = r(a), second = m === "add" ? r(b) : b ? Math.round((x - before - first) * 100) / 100 : 0, one = m === "add" || b ? first : Math.round((x - before) * 100) / 100, total = before + one + second;
+    return { big: cash(m === "add" ? total : before), said: m === "add" ? `with ${cash(one + second)} of tax.` : `before tax. The tax inside is ${cash(one + second)}.`, parts: [["Before tax", before, cash(before), 1], ["GST or HST", one, cash(one), 2], ["Provincial tax", second, cash(second), 3]].filter(p => p[1] > 0), rows: [["Before tax", cash(before)], ["All the tax", cash(one + second)], ["With tax", cash(total)]] };
+  },
+  off() {
+    const m = mode(), x = v("price"), y = v("value"), cost = z("cost"), also = z("also"); $("value-label").textContent = m === "percent" ? "Discount" : "Sale price"; $("value").parentNode.dataset.unit = m === "percent" ? "%" : "";
+    if (!(x > 0) || isNaN(y)) return { ask: "Fill in the price and the discount." }; if (m === "percent" && (y < 0 || y > 100) || also < 0 || also > 100) return { ask: "A discount has to be between 0% and 100%." };
+    const now = (m === "percent" ? x * (1 - y / 100) : y) * (1 - also / 100), saved = x - now; if (now < 0 || saved < 0) return { ask: "The sale price has to be lower than the normal price." }; const was = x - cost, left = now - cost;
+    return { big: m === "percent" ? cash(now) : pct(saved / x * 100), bad: cost > 0 && left < 0, said: m === "percent" ? `is the sale price. The customer saves ${cash(saved)}.` : `off. The customer saves ${cash(saved)}.`, parts: [["Customer pays", now, cash(now), 1], ["Discount", saved, cash(saved), 4]].filter(p => p[1] > 0),
+      rows: [["Total discount", pct(saved / x * 100)], ...(cost ? [["Your profit before", cash(was)], ["Your profit now", cash(left)], ...(was > 0 && left > 0 ? [["Extra sales to earn the same", pct((was / left - 1) * 100)]] : [])] : [])], note: cost && left < 0 ? "You would lose money on every sale at this price." : "" };
+  },
+  salary() {
+    const x = v("amount"), m = mode(), h = v("hours"), w = v("weeks"); $("amount-label").textContent = { year: "Pay in a year", month: "Pay in a month", hour: "Pay for an hour" }[m];
+    if (!(x > 0) || !(h > 0) || !(w > 0) || h > 112 || w > 53) return { ask: "Fill in your pay, hours and weeks." }; const year = m === "year" ? x : m === "month" ? x * 12 : x * h * w, hour = year / (h * w);
+    return { big: cash(m === "hour" ? year : hour), said: m === "hour" ? "a year, before tax." : "an hour, before tax.", rows: [["An hour", cash(hour)], [`A day (${tidy(h / 5, 1)} hours)`, cash(hour * h / 5)], ["A week", cash(hour * h)], ["Every two weeks", cash(year / 26)], ["A month", cash(year / 12)], ["A year", cash(year)]] };
+  },
   late() {
     const x = v("amount"), r = z("rate"), m = mode(), a = $("due").value, b = $("paid").value, flat = z("flat"); $("rate").parentNode.dataset.unit = "%"; $("rate-label").textContent = m === "month" ? "Interest a month" : "Interest a year";
     if (!(x > 0) || !a || !b) return { ask: "Fill in the invoice amount and both dates." }; const days = daysApart(a, b); if (days <= 0) return { big: cash(x), said: "The invoice isn’t late, so there’s nothing to add.", rows: [] };
@@ -45,7 +63,7 @@ const TOOLS = {
   },
 };
 function run() {
-  const r = TOOLS[TOOL](); for (const i of document.querySelectorAll("#tool input")) if (i.type === "radio" ? i.checked : i.type !== "date") kept[i.type === "radio" ? "mode" : i.id] = i.value; save("calc-" + document.body.dataset.key, kept);
+  const r = TOOLS[TOOL](); if ($("place")) kept.place = $("place").value; for (const i of document.querySelectorAll("#tool input")) if (i.type === "radio" ? i.checked : i.type !== "date") kept[i.type === "radio" ? "mode" : i.id] = i.value; save("calc-" + document.body.dataset.key, kept);
   const big = r.ask ? "–" : r.big; if ($("big").textContent !== big) { $("big").textContent = big; again($("big"), "tick"); } $("said").textContent = r.ask || r.said; $("big").classList.toggle("bad", !!r.bad);
   const parts = r.parts || [], sum = parts.reduce((a, p) => a + p[1], 0), bar = $("bar");
   if (bar) { bar.hidden = $("parts").hidden = !parts.length; while (bar.children.length > parts.length) bar.lastChild.remove(); parts.forEach((p, i) => { const s = bar.children[i] || bar.appendChild(make("i")); s.className = "tone" + p[3]; s.style.flexGrow = Math.max(p[1] / sum, .004); s.title = `${p[0]}: ${p[2]} (${pct(p[1] / sum * 100)})`; });
@@ -97,6 +115,7 @@ $("copy-result").onclick = () => result ? copy(result) : flash("Fill in your num
 if (TOOL === "hours") timesheet();
 else {
   const old = load("calc-" + document.body.dataset.key, {}); kept = old && typeof old === "object" ? old : {};
+  if ($("place") && kept.place) { $("place").value = kept.place; $("place").dataset.was = kept.place; }
   for (const i of document.querySelectorAll("#tool input")) { if (i.type === "radio") { if (kept.mode) i.checked = kept.mode === i.value; } else if (i.type === "date") i.value = i.id === "due" ? addDays(day(), -30) : day(); else if (typeof kept[i.id] === "string") i.value = kept[i.id]; }
-  $("tool").addEventListener("input", run); run();
+  $("tool").addEventListener("input", e => { if (/^(first|second)$/.test(e.target.id)) { $("place").value = "own"; $("place").dataset.was = "own"; } run(); }); run();
 }

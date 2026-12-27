@@ -18,15 +18,23 @@ GROUPS = [
         ("quote-maker", "Quote and estimate maker", "Turns into an invoice in one tap"),
         ("receipt-maker", "Receipt maker", "Proof that you were paid"),
         ("rent-receipt", "Rent receipt", "For landlords and tenants"),
-        ("timesheet-calculator", "Timesheet", "Add up hours, then bill them"),
-        ("my-documents", "My documents", "Who owes you, and what’s paid")]),
-    ("Price your work", "yellow", [
+        ("purchase-order", "Purchase order", "Order from a supplier in writing"),
+        ("delivery-note", "Delivery note", "What’s in the box, without prices"),
+        ("credit-note", "Credit note", "Refund or correct an invoice")]),
+    ("Keep track", "teal", [
+        ("my-documents", "My documents", "Who owes you, and what’s paid"),
+        ("expense-tracker", "Expenses and profit", "What came in, what went out"),
+        ("timesheet-calculator", "Timesheet", "Add up hours, then bill them")]),
+    ("Price your work", "violet", [
         ("hourly-rate-calculator", "Hourly rate calculator", "What to charge to earn what you want"),
         ("profit-margin-calculator", "Profit margin calculator", "Margin, markup and profit"),
         ("markup-calculator", "Markup calculator", "From your cost to your price"),
         ("break-even-calculator", "Break-even calculator", "Sales you need to cover your costs"),
         ("payment-fee-calculator", "Card fee calculator", "What’s left after Stripe or PayPal"),
-        ("late-fee-calculator", "Late fee calculator", "Interest on an overdue invoice")]),
+        ("late-fee-calculator", "Late fee calculator", "Interest on an overdue invoice"),
+        ("sales-tax-calculator", "GST/HST calculator", "Add tax, or take it out"),
+        ("discount-calculator", "Discount calculator", "Sale price and what it costs you"),
+        ("salary-to-hourly", "Salary to hourly", "Compare a job with your own rate")]),
     ("Invoices by trade", "sky", [
         ("contractor-invoice", "Contractor invoice", "Labour, materials and deposits"),
         ("cleaning-invoice", "Cleaning invoice", "Regular visits and deep cleans"),
@@ -41,6 +49,9 @@ GROUPS = [
 ]
 href = lambda n: "./" if n == "index" else n + ".html"
 listed = []
+TONE = {n: g[1] for g in GROUPS for n, _, _ in g[2]}
+
+BANDS = {"green": "#0b7a55", "teal": "#0a6f80", "violet": "#4f45c6", "sky": "#0b66a8", "coral": "#b83a28"}
 
 def tools(now=""):
     def group(g, tone, items):
@@ -82,12 +93,12 @@ def page(name, title, about, h1, lead, body, scripts=(), kind="tool", data=None,
 <link rel="icon" href="{root}icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="{root}icon-180.png">
 <link rel="manifest" href="{root}site.webmanifest">
-<meta name="theme-color" content="#0b7a55">
+<meta name="theme-color" content="{BANDS[TONE.get(name, "green")]}">
 <link rel="preload" href="{root}font.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{root}style.css">
 {search}
 </head>
-<body class="{kind}"{attrs}>
+<body class="{kind}" data-tone="{TONE.get(name, "green")}"{attrs}>
 <a class="skip" href="#main">Skip to content</a>
 <header><div class="bar"><a class="brand" href="{root or "./"}">{LOGO}{NAME}</a>{"" if name == "404" else f'<nav aria-label="Main tools">{nav}</nav>'}</div></header>
 <main id="main">
@@ -113,30 +124,33 @@ PROVINCES = [("none", "No tax"), ("AB", "Alberta: GST 5%"), ("BC", "British Colu
 CURRENCIES = [("CAD", "CAD, Canadian dollar"), ("USD", "USD, US dollar"), ("EUR", "EUR, euro"), ("GBP", "GBP, British pound"), ("AUD", "AUD, Australian dollar"), ("NZD", "NZD, New Zealand dollar"), ("INR", "INR, Indian rupee"), ("NPR", "NPR, Nepali rupee"), ("SGD", "SGD, Singapore dollar"), ("HKD", "HKD, Hong Kong dollar"), ("JPY", "JPY, Japanese yen"), ("CHF", "CHF, Swiss franc"), ("MXN", "MXN, Mexican peso"), ("PHP", "PHP, Philippine peso"), ("ZAR", "ZAR, South African rand"), ("AED", "AED, UAE dirham"), ("NGN", "NGN, Nigerian naira")]
 
 def maker(kind, trade=False, rent=False):
-    inv, quote, rec = kind == "invoice", kind == "quote", kind == "receipt"
-    who = "Tenant" if rent else "Who paid" if rec else "Your client"
+    inv, quote, rec, order, drop, credit = (kind == k for k in ("invoice", "quote", "receipt", "order", "delivery", "credit"))
+    who = "Tenant" if rent else "Who paid" if rec else "Your supplier" if order else "Your client"
     you = "Landlord" if rent else "Your business"
     terms = [("0", "On receipt"), ("7", "7 days"), ("14", "14 days"), ("15", "15 days"), ("30", "30 days"), ("45", "45 days"), ("60", "60 days"), ("own", "Pick a date")] if inv else [("7", "7 days"), ("14", "14 days"), ("30", "30 days"), ("60", "60 days"), ("90", "90 days"), ("own", "Pick a date")]
-    dates = field("no", {"invoice": "Invoice number", "quote": "Quote number", "receipt": "Receipt number"}[kind]) + field("date", "Date paid" if rec else "Date", ' type="date"') + (choose("method", "Paid by", [(m, m) for m in ["Cash", "E-transfer", "Credit card", "Debit card", "Bank transfer", "Cheque", "PayPal", "Other"]]) if rec else choose("terms", "Due in" if inv else "Good for", terms) + field("due", "Due date" if inv else "Valid until", ' type="date"'))
+    dates = field("no", {"invoice": "Invoice number", "quote": "Quote number", "receipt": "Receipt number", "order": "Order number", "delivery": "Delivery number", "credit": "Credit note number"}[kind]) + field("date", "Date paid" if rec else "Date", ' type="date"') + (choose("method", "Paid by", [(m, m) for m in ["Cash", "E-transfer", "Credit card", "Debit card", "Bank transfer", "Cheque", "PayPal", "Other"]]) if rec else field("po", "For invoice or order number") if drop or credit else choose("terms", "Due in" if inv else "Needed in" if order else "Good for", terms) + field("due", "Due date" if inv else "Needed by" if order else "Valid until", ' type="date"'))
     more = '<div class="two">' + '<div class="field"><label for="f-disc">Discount</label><div class="join"><input id="f-disc" inputmode="decimal" autocomplete="off" placeholder="0"><select id="f-discKind" aria-label="Discount in percent or money"><option value="%">%</option><option value="$">Money</option></select></div></div>' + field("ship", "Shipping", ' inputmode="decimal" placeholder="0.00"') + (field("paid", "Already paid", ' inputmode="decimal" placeholder="0.00"', small="A deposit, for example") + field("po", "Reference or PO number", small="If your client gave you one") if inv else "") + '</div><label class="check"><input type="checkbox" id="f-shipTax"> Charge tax on shipping</label>'
+    taxes = "" if drop else f'<fieldset class="card"><legend>Tax and extras</legend>{choose("preset", "Tax", PROVINCES)}<ul id="taxes"></ul><button type="button" class="quiet" id="add-tax">Add a tax</button>{more}</fieldset>'
+    accept = f'<label class="check"><input type="checkbox" id="f-accept"> {"Add a line for them to sign when it arrives" if drop else "Add a line for them to sign and accept"}</label>' if quote or order or drop else ""
     form = f'''<form id="tool" class="form" action="#" autocomplete="off">
 <fieldset class="card"><legend>{you}</legend><div class="two">{field("fromName", "Name", ' maxlength="120"')}{field("taxNo", "GST/HST or tax number", ' maxlength="60"', small="Only if you’re registered")}</div>{field("fromInfo", "Address, phone and email", ' maxlength="600"', "textarea")}
 <div class="logo-row"><label class="btn file"><input type="file" id="logo" accept="image/*">Add your logo</label><button type="button" class="quiet" id="logo-off" hidden>Remove logo</button></div></fieldset>
 <fieldset class="card"><legend>{who}</legend>{field("toName", "Name", ' maxlength="120" list="past-clients"')}{field("toInfo", "Rental address" if rent else "Address and email", ' maxlength="600"', "textarea")}<datalist id="past-clients"></datalist></fieldset>
 <fieldset class="card"><legend>Details</legend><div class="two">{dates}</div><p class="note warn" id="twin" hidden></p></fieldset>
-<fieldset class="card"><legend>{"What the payment was for" if rec else "What you’re charging for"}</legend><div class="labels" aria-hidden="true"><span>Description</span><span>Qty</span><span>Price</span></div><ul id="rows"></ul><datalist id="past-items"></datalist><div class="btns"><button type="button" class="btn" id="add">Add a line</button>{'<button type="button" class="quiet" id="use-lines">Use the example lines</button>' if trade else ""}</div></fieldset>
-<fieldset class="card"><legend>Tax and extras</legend>{choose("preset", "Tax", PROVINCES)}<ul id="taxes"></ul><button type="button" class="quiet" id="add-tax">Add a tax</button>{more}</fieldset>
+<fieldset class="card"><legend>{"What’s in the delivery" if drop else "What you’re ordering" if order else "What you’re crediting" if credit else "What the payment was for" if rec else "What you’re charging for"}</legend><div class="labels" aria-hidden="true"><span>Description</span><span>Qty</span>{"" if drop else "<span>Price</span>"}</div><ul id="rows"></ul><datalist id="past-items"></datalist><div class="btns"><button type="button" class="btn" id="add">Add a line</button>{'<button type="button" class="quiet" id="use-lines">Use the example lines</button>' if trade else ""}</div></fieldset>
+{taxes}
 <fieldset class="card"><legend>Notes</legend>{field("pay", "How to pay you", ' maxlength="1500" placeholder="E-transfer to… or bank details"', "textarea") if inv else ""}{field("note", "Anything else", ' maxlength="3000"', "textarea")}</fieldset>
-<fieldset class="card"><legend>Look</legend><div class="pick" role="group" aria-label="Style"><label><input type="radio" name="look" value="band"><span><i class="mini band"></i>Bold</span></label><label><input type="radio" name="look" value="line"><span><i class="mini line"></i>Classic</span></label><label><input type="radio" name="look" value="edge"><span><i class="mini edge"></i>Modern</span></label></div>
-<div class="swatches" role="group" aria-label="Colour">{"".join(f'<label class="sw-{c}"><input type="radio" name="color" value="{c}" aria-label="{c.title()}"><span></span></label>' for c in ["green", "blue", "purple", "coral", "teal", "black"])}</div><div class="two">{choose("cur", "Currency", CURRENCIES)}{choose("size", "Paper", [("Letter", "Letter (Canada, US)"), ("A4", "A4 (most countries)")])}</div></fieldset>
+<fieldset class="card"><legend>Signature</legend><div class="btns"><button type="button" class="btn" id="sign-open">Add my signature</button><button type="button" class="quiet" id="sign-off">Remove</button></div><label class="check" id="sign-row" hidden><input type="checkbox" id="f-sign"> Show my signature on this one</label>{accept}</fieldset>
+<fieldset class="card"><legend>Look</legend><div class="pick" role="group" aria-label="Style"><label><input type="radio" name="look" value="band"><span><i class="mini band"></i>Bold</span></label><label><input type="radio" name="look" value="line"><span><i class="mini line"></i>Classic</span></label><label><input type="radio" name="look" value="edge"><span><i class="mini edge"></i>Modern</span></label><label><input type="radio" name="look" value="soft"><span><i class="mini soft"></i>Soft</span></label><label><input type="radio" name="look" value="middle"><span><i class="mini middle"></i>Elegant</span></label></div>
+<div class="swatches" role="group" aria-label="Colour">{"".join(f'<label class="sw-{c}"><input type="radio" name="color" value="{c}" aria-label="{c.title()}"><span></span></label>' for c in ["green", "teal", "blue", "navy", "purple", "pink", "coral", "orange", "black"])}<label class="own" title="My own colour"><input type="color" id="own-color" aria-label="My own colour"><span>+</span></label></div><div class="two">{choose("cur", "Currency", CURRENCIES)}{choose("size", "Paper", [("Letter", "Letter (Canada, US)"), ("A4", "A4 (most countries)")])}</div></fieldset>
 </form>'''
-    extra = '<button type="button" class="btn" id="to-receipt">Make a receipt</button>' if inv else '<button type="button" class="btn go" id="to-invoice">Turn into an invoice</button>' if quote else ""
-    side = f'''<div class="side"><div class="sum"><div><small id="due-label">{"Total paid" if rec else "Quote total" if quote else "Amount due"}</small><strong data-total>$0.00</strong></div><button type="button" class="btn main" data-pdf>Download PDF</button></div>
+    extra = '<button type="button" class="btn" id="to-receipt">Make a receipt</button><button type="button" class="btn" id="to-delivery">Make a delivery note</button><button type="button" class="btn" id="to-credit">Make a credit note</button>' if inv else '<button type="button" class="btn go" id="to-invoice">Turn into an invoice</button>' if quote else ""
+    side = f'''<div class="side"><div class="sum"><div><small id="due-label">{"Total paid" if rec else "Quote total" if quote else "Order total" if order else "In this delivery" if drop else "Total credit" if credit else "Amount due"}</small><strong data-total>{"0 items" if drop else "$0.00"}</strong></div><button type="button" class="btn main" data-pdf>Download PDF</button></div>
 <div id="paper"></div><p id="hint">This is an example. It changes to yours as you type.</p>
 <div class="btns"><button type="button" class="btn" id="send">Send</button><button type="button" class="btn" id="print">Print</button><button type="button" class="btn" id="words">Copy email message</button>{'<button type="button" class="btn" id="pay-toggle">Mark as paid</button>' if inv else ""}</div>
 <div class="btns" id="more" hidden>{extra}<button type="button" class="btn" id="again">Copy for next month</button><button type="button" class="btn" id="new">Start a new one</button></div>
 <p class="fine">Saved on this device by itself, in <a href="my-documents.html">My documents</a>. Nothing is sent to us.</p></div>'''
-    return NOJS + f'<div class="maker">{form}{side}</div><!--dock--><div id="dock"><button type="button" id="peek"><small>{"Paid" if rec else "Total"}</small><strong data-total>$0.00</strong><span>Preview</span></button><button type="button" class="btn main" data-pdf>Download PDF</button></div>'
+    return NOJS + f'<div class="maker">{form}{side}</div><!--dock--><div id="dock"><button type="button" id="peek"><small>{"Paid" if rec else "Items" if drop else "Total"}</small><strong data-total>$0.00</strong><span>Preview</span></button><button type="button" class="btn main" data-pdf>Download PDF</button></div>'
 
 def sample(items, to, info="", **more): return {**{"fromName": "Maple Lane Studio", "fromInfo": "12 Example Street\nToronto, ON\nhello@example.com", "toName": to, "toInfo": info, "items": [{"d": d, "q": q, "p": p} for d, q, p in items]}, **more}
 def doc(name, title, about, h1, lead, kind, ex, below, trade=False, rent=False, heading=""):
@@ -184,6 +198,30 @@ doc("rent-receipt", "Free rent receipt maker for landlords, with PDF", "Make a r
         ("How do I make next month’s?", "Press “Copy for next month”, then change the month in the description."),
     ]) + tools("rent-receipt"), rent=True, heading="RENT RECEIPT")
 
+doc("purchase-order", "Free purchase order maker with PDF download", "Make a purchase order with your own number, prices, tax and delivery date, then send it to your supplier as a PDF. Free, with no sign-up.",
+    "Purchase order maker", "Put your order in writing, so you get what you asked for.", "order",
+    sample([("Cotton T-shirts, black, medium", "50", "6.40"), ("Printing, one colour", "50", "2.10"), ("Delivery to shop", "1", "35")], "Supplier name", "200 Sample Road\nMississauga, ON", note="Please write the order number on your invoice and on the box."),
+    block("Why use a purchase order?", "<p>It says exactly what you’re buying, how many, at what price and by when. If the wrong thing arrives or the bill is higher than you agreed, you have it in writing.</p><ul><li>Give each order its own number, and ask the supplier to put it on their invoice.</li><li>Include sizes, colours and part numbers.</li><li>Say where and when it should be delivered.</li></ul>") + faq([
+        ("Is a purchase order the same as an invoice?", "No. The buyer sends a purchase order to ask for goods. The seller sends an invoice to ask for money."),
+        ("Does a small business need them?", "Not always. They’re worth it for larger orders, new suppliers, or when more than one person buys things."),
+        ("Do I add tax?", "If your supplier charges it, yes, so that the total matches the invoice you’ll get."),
+    ]) + tools("purchase-order"))
+doc("delivery-note", "Free delivery note and packing slip maker (PDF)", "Make a delivery note or packing slip that lists what’s in the box, without prices, with a line to sign. Download the PDF free, with no sign-up.",
+    "Delivery note maker", "List what’s in the box. No prices, with a line to sign.", "delivery",
+    sample([("Handmade candle, vanilla", "6", ""), ("Gift box, large", "2", ""), ("Thank-you card", "1", "")], "Customer name", "45 Sample Avenue\nOttawa, ON", note="Please check everything today and tell us about anything missing or broken.", po="INV-001", poLabel="Reference"),
+    block("When it helps", "<ul><li><b>The box and the bill go to different people.</b> A gift, for example, or a company with its own accounts team.</li><li><b>You deliver in parts.</b> Each note shows what came this time.</li><li><b>You want proof.</b> A signature shows that everything arrived.</li></ul>") + faq([
+        ("Is a packing slip the same thing?", "Nearly. A packing slip goes inside the box, and a delivery note is often signed when it arrives. This page works for both."),
+        ("Can I make one from an invoice?", "Yes. Open the invoice and press “Make a delivery note”. It copies the lines and leaves out the prices."),
+    ]) + tools("delivery-note"))
+doc("credit-note", "Free credit note maker: correct or refund an invoice", "Make a credit note to refund a client, fix a mistake or cancel an invoice, with the tax worked out. Download it as a PDF. Free, no sign-up.",
+    "Credit note maker", "Fix a mistake or give money back, and keep your records right.", "credit",
+    sample([("Returned: table lamp, blue", "1", "68"), ("Billed twice: delivery", "1", "15")], "Client name", "45 Sample Avenue\nOttawa, ON", note="This amount will be taken off your next invoice.", po="INV-014", poLabel="Invoice"),
+    block("When to use one", "<ul><li>The client returned something, or you agreed on a lower price later.</li><li>You charged too much, or for the wrong thing.</li><li>You need to cancel an invoice that was already sent.</li></ul><p>Don’t delete or change an invoice your client already has. Send a credit note with the invoice number on it, so both sets of records still match.</p>") + faq([
+        ("Do I credit the tax too?", "If you charged tax on those items and are giving it back, yes. Pick the same tax as on the invoice. In Canada, the CRA has rules for credit notes that include GST/HST, so ask them if you’re not sure."),
+        ("Does it have to be paid back in cash?", "No. You can refund it or take it off the next invoice. Say which in the notes."),
+        ("Can I make one from the invoice?", "Yes. Open it and press “Make a credit note”, then keep only the lines you’re crediting."),
+    ]) + tools("credit-note"))
+
 TRADES = [
     ("contractor-invoice", "Contractor", "Free contractor invoice template with PDF download", "A contractor invoice you can fill in online: labour, materials, deposits and tax worked out for you. Download the PDF free, with no sign-up.", "Labour, materials and the deposit, all added up for you.",
      [("Remove old deck and take away", "1", "480"), ("Build cedar deck, labour (hours)", "26", "65"), ("Cedar boards and hardware", "1", "1890"), ("City permit", "1", "150")], "Balance is due when the work is finished.",
@@ -211,8 +249,8 @@ for name, trade, title, about, lead, items, note, tips, qs in TRADES:
 
 page("my-documents", "My documents: invoices, quotes and receipts", "Every invoice, quote and receipt you made on this device, with who still owes you and what has been paid.", "My documents", "Everything you’ve made on this device.",
      NOJS + '''<div class="tiles"><div><small>Waiting to be paid</small><strong id="owed">$0.00</strong></div><div><small>Overdue</small><strong id="late">$0.00</strong></div><div><small>Paid this year</small><strong id="earned">$0.00</strong></div></div>
-<div class="card shelf"><div class="filter"><div class="pills" role="group" aria-label="Show"><label><input type="radio" name="kind" value="all" checked><span>All</span></label><label><input type="radio" name="kind" value="invoice"><span>Invoices</span></label><label><input type="radio" name="kind" value="quote"><span>Quotes</span></label><label><input type="radio" name="kind" value="receipt"><span>Receipts</span></label></div><input id="find" type="search" placeholder="Find a client or number" aria-label="Find a client or number"></div><ul id="list"></ul><p id="none" hidden></p><div class="btns"><a class="btn main" href="./">New invoice</a><a class="btn" href="quote-maker.html">New quote</a><a class="btn" href="receipt-maker.html">New receipt</a></div></div>
-<div class="card shelf"><h2>Keep them safe</h2><p>Your documents are only in this browser. Save a backup file now and then, or use it to move to another device.</p><div class="btns"><button type="button" class="btn" id="backup">Save a backup</button><label class="btn file"><input type="file" id="restore" accept=".json,application/json">Open a backup</label><button type="button" class="btn" id="csv">Export for a spreadsheet</button></div></div>''', ["paper", "books"], below=tools("my-documents"))
+<div class="card shelf"><div class="filter"><div class="pills" role="group" aria-label="Show"><label><input type="radio" name="kind" value="all" checked><span>All</span></label><label><input type="radio" name="kind" value="invoice"><span>Invoices</span></label><label><input type="radio" name="kind" value="quote"><span>Quotes</span></label><label><input type="radio" name="kind" value="receipt"><span>Receipts</span></label><label><input type="radio" name="kind" value="other"><span>Other</span></label></div><input id="find" type="search" placeholder="Find a client or number" aria-label="Find a client or number"></div><ul id="list"></ul><p id="none" hidden></p><div class="btns"><a class="btn main" href="./">New invoice</a><a class="btn" href="quote-maker.html">New quote</a><a class="btn" href="receipt-maker.html">New receipt</a></div></div>
+<div class="card shelf"><h2>Keep them safe</h2><p>Your documents are only in this browser. Save a backup file now and then. It holds your expenses, logo and signature too. You can also use it to move to another device.</p><div class="btns"><button type="button" class="btn" id="backup">Save a backup</button><label class="btn file"><input type="file" id="restore" accept=".json,application/json">Open a backup</label><button type="button" class="btn" id="csv">Export for a spreadsheet</button></div></div>''', ["paper", "books"], below=tools("my-documents"))
 
 # ---------- Calculators ----------
 def ask(i, label, small, value, unit="", mode="decimal"): return f'<label class="ask"><span id="{i}-label">{label}</span><span class="unit" data-unit="{unit}"><input id="{i}" inputmode="{mode}" autocomplete="off" value="{value}"></span>{f"<small>{small}</small>" if small else ""}</label>'
@@ -275,6 +313,38 @@ page("timesheet-calculator", "Timesheet calculator: add up hours and minutes", "
          ("Are breaks paid?", "That depends on your agreement and on local rules. If yours are paid, put 0 in the break box."),
      ]) + tools("timesheet-calculator"))
 
+RATES = [("5", "Alberta: 5%"), ("5+7", "British Columbia: 5% + 7%"), ("5+7 ", "Manitoba: 5% + 7%"), ("15", "New Brunswick: 15%"), ("15 ", "Newfoundland and Labrador: 15%"), ("5 ", "Northwest Territories: 5%"), ("14", "Nova Scotia: 14%"), ("5  ", "Nunavut: 5%"), ("13", "Ontario: 13%"), ("15  ", "Prince Edward Island: 15%"), ("5+9.975", "Quebec: 5% + 9.975%"), ("5+6", "Saskatchewan: 5% + 6%"), ("5   ", "Yukon: 5%"), ("own", "Another rate")]
+PLACE = '<label class="field"><span>Where your customer is</span><select id="place">' + "".join(f'<option value="{v}"{" selected" if v == "13" else ""}>{t}</option>' for v, t in RATES) + "</select></label>"
+calc("sales-tax-calculator", "tax", "GST/HST calculator: add or remove sales tax", "Add GST, HST, PST or QST to a price, or take the tax out of a total to find the amount before tax. Every Canadian province, or your own rate.",
+     "GST/HST calculator", "Add the tax to a price, or find the tax hidden inside a total.", modes("What do you want to do?", [("add", "Add tax"), ("out", "Take tax out")]) + ask("amount", "Amount", "", 100) + PLACE + ask("first", "GST or HST", "", 13, "%") + ask("second", "Provincial tax", "PST, RST or QST", 0, "%"),
+     block("Taking tax out of a total", "<p>Divide the total by 1 plus the rate. A $113.00 total in Ontario is 113 ÷ 1.13 = $100.00 before tax. Don’t take 13% off the total: that gives $98.31, which is wrong.</p><p>See <a href=\"gst-hst-on-invoices.html\">what a Canadian invoice has to show</a>, or <a href=\"./\">put the tax on an invoice</a>.</p>") + faq([
+         ("Which province do I pick?", "Usually where your customer receives the goods or service, not where you are."),
+         ("Is everything taxed?", "No. Basic groceries, for example, have no GST/HST, and each province has its own list for PST."),
+         ("Where are the rates from?", f'The <a href="https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html">Canada Revenue Agency</a>, checked in December 2026.'),
+     ]))
+calc("discount-calculator", "off", "Discount calculator: sale price and your real profit", "Find the sale price after a discount, add a second discount, and see how many more sales you need to earn the same profit. Free and instant.",
+     "Discount calculator", "See the sale price, and what the discount really costs you.", modes("What do you know?", [("percent", "The discount"), ("money", "The sale price")]) + ask("price", "Normal price", "", 80) + ask("value", "Discount", "", 20, "%") + ask("also", "Another discount after that", "A coupon, for example", 0, "%") + ask("cost", "What it costs you", "To see your profit", 40),
+     block("A small discount can take a lot of your profit", "<p>Say something sells for $80 and costs you $40. Take 20% off and the price falls by $16, but so does your profit: from $40 to $24. You’d have to sell 66.7% more just to earn the same.</p>") + faq([
+         ("Do two discounts add up?", "No. The second one is taken from the lower price. 20% off and then 10% off is 28% off in total, not 30%."),
+         ("What can I offer instead?", "Something that costs you less than it’s worth to the customer, such as free delivery, a small extra, or a lower price for buying three."),
+     ]))
+calc("salary-to-hourly", "salary", "Salary to hourly calculator, and hourly to yearly", "Turn a yearly or monthly salary into hourly, daily, weekly and two-week pay, or an hourly wage into a yearly salary. Set your own hours and weeks.",
+     "Salary to hourly", "Turn a salary into an hourly wage, or the other way around.", modes("What do you know?", [("year", "Yearly pay"), ("month", "Monthly pay"), ("hour", "Hourly pay")]) + ask("amount", "Pay in a year", "Before tax", 60000) + ask("hours", "Hours a week", "", 40) + ask("weeks", "Paid weeks a year", "52 with paid holidays", 52),
+     block("Comparing a job with working for yourself", "<p>Don’t compare the two hourly numbers directly. A job usually pays you for holidays and quiet days, and the employer pays part of your pension and gives you the tools. When you’re self-employed, all of that comes out of your rate. The <a href=\"hourly-rate-calculator.html\">hourly rate calculator</a> adds it in.</p>") + faq([
+         ("How do I work it out by hand?", "Divide the yearly pay by the hours you’re paid for. For $60,000 and 40 hours a week: 60,000 ÷ (40 × 52) = $28.85 an hour."),
+         ("Is this before or after tax?", "Before tax. What you take home depends on where you live and your deductions."),
+     ]), bar="")
+page("expense-tracker", "Free expense and profit tracker for small business", "Write down what you spend, log your driving, and see your profit for the year next to your paid invoices. Export it for tax time. No sign-up.", "Expenses and profit", "What came in, what went out and what’s left.",
+     NOJS + '''<div class="tiles"><div><small>Money in</small><strong id="in">$0.00</strong></div><div><small>Expenses</small><strong id="out">$0.00</strong></div><div><small>Profit</small><strong id="profit">$0.00</strong></div></div>
+<div class="split even"><form id="tool" class="card form" action="#"><h2>Add an expense</h2><label class="field"><span>What was it?</span><input id="what" autocomplete="off" maxlength="120"></label><div class="two"><label class="field"><span>Type</span><select id="cat"></select></label><label class="field"><span>Date</span><input id="date" type="date"></label></div><div class="two" id="spend"><label class="field"><span>Amount paid</span><input id="amount" inputmode="decimal" autocomplete="off" placeholder="0.00"><small>With tax</small></label><label class="field"><span>Sales tax in it</span><input id="tax" inputmode="decimal" autocomplete="off" placeholder="0.00"><small>From the receipt</small></label></div><div id="drive" hidden><div class="two"><label class="field"><span>Distance</span><input id="km" inputmode="decimal" autocomplete="off"></label><label class="field"><span>Rate for each km or mile</span><input id="km-rate" inputmode="decimal" autocomplete="off"></label></div><p class="fine" id="drive-sum"></p></div><div class="btns"><button class="btn main" type="submit">Add expense</button></div></form>
+<div><div class="card"><label class="ask"><span>Year</span><select id="year"></select></label><p id="tax-line" class="note gap"></p></div><div class="card shelf" id="cats-card"><h2>Where it goes</h2><ul id="cats"></ul></div></div></div>
+<div class="card shelf"><h2>All expenses</h2><ul id="costs"></ul><p id="no-costs"></p><div class="btns"><button type="button" class="btn" id="costs-csv">Export for a spreadsheet</button><a class="quiet" href="my-documents.html">Save a backup</a></div></div>''', ["paper", "money"], below=faq([
+         ("Where does “Money in” come from?", 'From invoices you’ve marked as paid in <a href="my-documents.html">My documents</a>, and from receipts you made on their own. A receipt made from an invoice isn’t counted twice.'),
+         ("Which driving rate should I use?", "Tax offices set their own rate or method, and it can change every year. In Canada, many self-employed people have to use their real car costs and not a set rate, so ask the CRA or your accountant which applies to you. The kilometre record is useful either way."),
+         ("What can I count as a business expense?", "In general, what you spend to earn income. If something is partly personal, like a phone, count only the business part. Keep every receipt."),
+         ("Is this enough for my taxes?", "It’s a clear list to give your accountant or use while filing. It isn’t full accounting software, and it doesn’t file anything."),
+     ]) + tools("expense-tracker"))
+
 # ---------- Guides ----------
 def guide(name, title, about, h1, lead, body): page(name, title, about, h1, lead, body, kind="guide", below=tools(name))
 guide("how-to-write-an-invoice", "How to write an invoice, step by step", "What to put on an invoice so it gets paid quickly: the details, the wording, payment terms, tax and the mistakes that slow payment down.", "How to write an invoice", "What goes on it, and what gets it paid.", '''
@@ -306,13 +376,13 @@ guide("payment-terms", "Payment terms explained: net 30, due on receipt, 2/10", 
 <h2>Wording you can use</h2><div class="msg"><div><h3>For the notes on your invoice</h3><button type="button" class="btn" data-copy="t0">Copy</button></div><p id="t0">Payment is due within 14 days of the invoice date. Late payments are charged interest of 1.5% a month (18% a year). Please write the invoice number on your payment.</p></div><p>Use the late payment line only if your client agreed to it. In Canada, always include the yearly rate. The <a href="late-fee-calculator.html">late fee calculator</a> explains why.</p>
 <p>To set terms on an invoice, pick “Due in” in the <a href="./">invoice maker</a>, and the date is worked out for you.</p>''')
 
-page("about", "About Invoice Maker Shop and who made it", "Who made Invoice Maker Shop, where the tax rates and rules come from, and how to report a problem with a tool.", "About", "", f'''<p>Invoice Maker Shop is a set of free tools for people who work for themselves: invoices, quotes, receipts, and the sums behind a fair price.</p>
+page("about", "About Invoice Maker Shop and who made it", "Who made Invoice Maker Shop, where the tax rates and rules come from, and how to report a problem with a tool.", "About", "", f'''<p>Invoice Maker Shop is a set of free tools for people who work for themselves: invoices, quotes, receipts, purchase orders, expenses, and the sums behind a fair price.</p>
 <p>It was made by Sudeep Bhattarai, an IT support specialist in Waterloo, Ontario. <a href="https://sudeepbhattarai.pages.dev/">See Sudeep’s portfolio</a>.</p>
 <h2>Where the rules come from</h2><p>The Canadian tax rates and invoice rules come from the <a href="{CRA}charge-collect-which-rate/calculator.html">Canada Revenue Agency</a>, and the interest rule from the <a href="https://laws-lois.justice.gc.ca/eng/acts/I-15/section-4.html">Interest Act</a>. They were last checked in December 2026. The site isn’t connected to the government, and it doesn’t give legal or tax advice.</p>
 <h2>Report a problem</h2><p>Write on the <a href="{REPO}/issues">project page</a>. Say which tool you used and what went wrong. Anyone can read it, so leave out personal details and client names.</p>''', kind="plain", below=tools())
-page("privacy", "Privacy at Invoice Maker Shop", "What Invoice Maker Shop does with your information: your invoices, clients and logo stay in your own browser.", "Privacy", "", '''<p>Your invoices, quotes, receipts, clients and logo stay in your own browser, on your device. We can’t see them, and there are no accounts. PDFs are made on your device too.</p>
+page("privacy", "Privacy at Invoice Maker Shop", "What Invoice Maker Shop does with your information: your invoices, clients and logo stay in your own browser.", "Privacy", "", '''<p>Your invoices, quotes, receipts, clients, expenses, logo and signature stay in your own browser, on your device. We can’t see them, and there are no accounts. PDFs are made on your device too.</p>
 <h2>What is saved</h2><p>Your documents and business details are saved in your browser’s storage, so they’re there next time. The site also keeps a copy of its pages, so they open without internet. To delete a document, use <a href="my-documents.html">My documents</a>. To delete everything, clear your browser’s data for this site. On a shared computer, do that before you leave.</p>
-<h2>Backups and sending</h2><p>A backup file holds all your documents and isn’t locked with a password, so keep it somewhere safe. “Send” passes your PDF to the app you choose, such as your email.</p>
+<h2>Backups and sending</h2><p>A backup file holds all your documents, expenses and signature, and isn’t locked with a password, so keep it somewhere safe. “Send” passes your PDF to the app you choose, such as your email.</p>
 <h2>Ads and cookies</h2><p>Invoice Maker Shop is free, and plans to show ads from Google AdSense to help pay for it. There are no ads yet, and today the site sets no cookies and has no analytics.</p><p>When ads start, this is how they work:</p><ul><li>Google and other advertising companies use cookies to show ads based on your visits to this website and others.</li><li>To show and measure ads, they receive details such as your IP address, browser type and the page you are on.</li><li>You can turn off personalised ads from Google in <a href="https://adssettings.google.com/">Google’s ad settings</a>, and from many other companies at <a href="https://optout.aboutads.info/">aboutads.info</a>.</li></ul><p>Google explains more in <a href="https://policies.google.com/technologies/partner-sites">how it uses information from sites that use its services</a>. We never give advertisers what you type.</p>''', kind="plain")
 page("404", "Page not found", "This page doesn’t exist.", "Page not found", "", '<p>This address doesn’t lead anywhere. <a href="/">Go to the invoice maker</a>.</p>', kind="plain")
 
@@ -322,7 +392,7 @@ page("404", "Page not found", "This page doesn’t exist.", "Page not found", ""
 (HERE / "site.webmanifest").write_text(json.dumps({"name": NAME, "short_name": "Invoice Maker", "description": "Invoices, quotes, receipts and price calculators.", "start_url": "/", "display": "standalone", "background_color": "#eefaf3", "theme_color": "#0b7a55", "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}, {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}, indent=1))
 (HERE / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n")
 names = [n for g in GROUPS for n, _, _ in g[2]]
-start = ["/"] + ["/" + n for n in names if n != "index"] + ["/style.css", "/core.js", "/paper.js", "/docs.js", "/books.js", "/calc.js", "/font.woff2"]
+start = ["/"] + ["/" + n for n in names if n != "index"] + ["/style.css", "/core.js", "/paper.js", "/docs.js", "/books.js", "/calc.js", "/money.js", "/font.woff2"]
 (HERE / "sw.js").write_text('''"use strict";
 // Keeps the tools working without internet. Always asks the network first, so updates show at once.
 const BOX = "pages-1";

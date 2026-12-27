@@ -4,6 +4,9 @@
 <url><loc>https://invoicemaker.shop/quote-maker</loc></url>
 <url><loc>https://invoicemaker.shop/receipt-maker</loc></url>
 <url><loc>https://invoicemaker.shop/rent-receipt</loc></url>
+<url><loc>https://invoicemaker.shop/purchase-order</loc></url>
+<url><loc>https://invoicemaker.shop/delivery-note</loc></url>
+<url><loc>https://invoicemaker.shop/credit-note</loc></url>
 <url><loc>https://invoicemaker.shop/contractor-invoice</loc></url>
 <url><loc>https://invoicemaker.shop/cleaning-invoice</loc></url>
 <url><loc>https://invoicemaker.shop/photography-invoice</loc></url>
@@ -16,6 +19,10 @@
 <url><loc>https://invoicemaker.shop/payment-fee-calculator</loc></url>
 <url><loc>https://invoicemaker.shop/late-fee-calculator</loc></url>
 <url><loc>https://invoicemaker.shop/timesheet-calculator</loc></url>
+<url><loc>https://invoicemaker.shop/sales-tax-calculator</loc></url>
+<url><loc>https://invoicemaker.shop/discount-calculator</loc></url>
+<url><loc>https://invoicemaker.shop/salary-to-hourly</loc></url>
+<url><loc>https://invoicemaker.shop/expense-tracker</loc></url>
 <url><loc>https://invoicemaker.shop/how-to-write-an-invoice</loc></url>
 <url><loc>https://invoicemaker.shop/get-paid-on-time</loc></url>
 <url><loc>https://invoicemaker.shop/gst-hst-on-invoices</loc></url>

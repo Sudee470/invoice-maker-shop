@@ -2,7 +2,7 @@
 /* The invoice, quote and receipt maker. */
 const KIND = document.body.dataset.kind, EXAMPLE = JSON.parse(document.body.dataset.example), FIELDS = ["fromName", "fromInfo", "taxNo", "taxLabel", "toName", "toInfo", "no", "date", "terms", "due", "disc", "discKind", "ship", "paid", "method", "note", "pay", "cur", "size", "po", "preset"];
 const PLACES = { none: [], AB: [["GST", 5]], BC: [["GST", 5], ["PST", 7]], MB: [["GST", 5], ["RST", 7]], NB: [["HST", 15]], NL: [["HST", 15]], NS: [["HST", 14]], NT: [["GST", 5]], NU: [["GST", 5]], ON: [["HST", 13]], PE: [["HST", 15]], QC: [["GST", 5], ["QST", 9.975]], SK: [["GST", 5], ["PST", 6]], YT: [["GST", 5]] };
-let doc, logo = getLogo(), warned = false;
+let doc, logo = getLogo(), sign = getSign(), warned = false;
 
 /* ---------- The form ---------- */
 function show() {
@@ -11,8 +11,10 @@ function show() {
   if ($("f-preset") && !$("f-preset").value) $("f-preset").value = doc.preset = doc.taxes.length ? "own" : "none";
   if ($("f-shipTax")) $("f-shipTax").checked = doc.shipTax;
   for (const r of document.querySelectorAll("[name=look], [name=color]")) r.checked = doc[r.name] === r.value;
+  showColor(); for (const k of ["sign", "accept"]) if ($("f-" + k)) $("f-" + k).checked = doc[k]; $("sign-row").hidden = !sign; $("sign-open").textContent = sign ? "Change my signature" : "Add my signature";
   $("logo-off").hidden = !logo; $("rows").replaceChildren(); doc.items.forEach(addRow); showTaxes(); paint();
 }
+const showColor = () => { const own = doc.color[0] === "#"; $("own-color").value = own ? doc.color : ink(doc.color); $("own-color").parentNode.classList.toggle("on", own); };
 function addRow(item) {
   const li = make("li", null, "item"), n = () => doc.items.indexOf(item), cell = (key, label, cls, more) => { const i = make("input", null, cls, { value: item[key], autocomplete: "off", ...more }); i.setAttribute("aria-label", label); i.oninput = () => { item[key] = i.value; if (key === "d") suggest(item, i.value, li); paint(); }; return i; };
   const d = cell("d", "Description", "what", { placeholder: "What you did or sold", enterKeyHint: "next" }); d.setAttribute("list", "past-items");
@@ -26,6 +28,7 @@ function addRow(item) {
 let past = new Map();
 function suggest(item, text, li) { if (!or0(item.p) && past.has(text)) { item.p = past.get(text); li.querySelector(".price").value = item.p; } }
 function showTaxes() {
+  if (!$("taxes")) return;
   $("taxes").replaceChildren(...doc.taxes.map(t => {
     const li = make("li", null, "tax"), name = make("input", null, "", { value: t.n, placeholder: "Tax name", ariaLabel: "Tax name", oninput: () => { t.n = name.value; own(); } }), rate = make("input", null, "", { value: t.r, inputMode: "decimal", ariaLabel: "Tax rate in percent", oninput: () => { t.r = rate.value; own(); } }), box = make("span", null, "unit"); box.append(rate);
     li.append(name, box, make("button", "×", "x", { type: "button", ariaLabel: `Remove ${t.n || "this tax"}`, onclick: () => { doc.taxes.splice(doc.taxes.indexOf(t), 1); own(); showTaxes(); $("add-tax").focus(); } })); return li;
@@ -34,17 +37,17 @@ function showTaxes() {
 }
 function remember() {
   const me = load("me", {}), notes = { ...me.notes, [KIND]: doc.note };
-  save("me", { ...me, ...only(doc, ["fromName", "fromInfo", "taxNo", "taxLabel", "cur", "color", "look", "size", "taxes", "preset"]), ...(KIND === "invoice" ? { pay: doc.pay, terms: doc.terms === "own" ? "14" : doc.terms } : {}), notes });
+  save("me", { ...me, ...only(doc, ["fromName", "fromInfo", "taxNo", "taxLabel", "cur", "color", "look", "size", "taxes", "preset", "sign"]), ...(KIND === "invoice" ? { pay: doc.pay, terms: doc.terms === "own" ? "14" : doc.terms } : {}), notes });
 }
 
 /* ---------- The paper ---------- */
 let lastTotal = null, wasPaid = null;
 function example() { const d = { ...doc, ...EXAMPLE, taxes: doc.taxes, done: false, kind: KIND }; if (doc.fromName) { d.fromName = doc.fromName; d.fromInfo = doc.fromInfo; } return cleanDoc(d); }
-const plan = d => layout({ ...d, title: d.title || document.body.dataset.title || "" }, logo, false);
+const plan = d => layout({ ...d, title: d.title || document.body.dataset.title || "" }, logo, false, sign);
 function paint(keep = true) {
-  const empty = blank(doc), shown = empty ? example() : doc, p = empty ? layout({ ...shown, title: document.body.dataset.title || "" }, logo, true) : plan(doc), sum = totals(doc);
+  const empty = blank(doc), shown = empty ? example() : doc, p = empty ? layout({ ...shown, title: document.body.dataset.title || "" }, logo, true, sign) : plan(doc), sum = totals(doc);
   $("paper").replaceChildren(...draw(p)); $("paper").classList.toggle("example", empty);
-  const due = KIND === "invoice" && sum.paid > 0 && !doc.done ? sum.due : sum.total, text = money(due, doc.cur);
+  const due = KIND === "invoice" && sum.paid > 0 && !doc.done ? sum.due : sum.total, count = doc.items.filter(used).reduce((a, i) => a + quantity(i), 0), text = KIND === "delivery" ? `${tidy(count)} item${count === 1 ? "" : "s"}` : money(due, doc.cur);
   for (const n of document.querySelectorAll("[data-total]")) { n.textContent = text; if (lastTotal !== null && text !== lastTotal) again(n, "tick"); } lastTotal = text;
   [...$("rows").children].forEach((li, i) => { li.querySelector(".amount").textContent = money(sum.lines[i], doc.cur); });
   $("rows").classList.toggle("no-tax", !sum.taxes.length);
@@ -56,7 +59,7 @@ function paint(keep = true) {
   if (keep) { remember(); if (!empty || allDocs().some(d => d.id === doc.id)) if (!putDoc(doc) && !warned) { warned = true; flash("This browser isn’t saving. Download your PDF before you leave."); } }
 }
 function ready() {
-  if (blank(doc)) { flash(KIND === "receipt" ? "Add who paid and what for first." : "Add your client and at least one line first."); (doc.toName ? $("rows").querySelector(".what") : $("f-toName")).focus(); return false; }
+  if (blank(doc)) { flash(KIND === "receipt" ? "Add who paid and what for first." : KIND === "order" ? "Add your supplier and at least one line first." : "Add your client and at least one line first."); (doc.toName ? $("rows").querySelector(".what") : $("f-toName")).focus(); return false; }
   if (!doc.fromName.trim()) { flash("Add your business name first."); $("f-fromName").focus(); return false; } return true;
 }
 const file = async () => new File([await pdf(plan(doc), title(doc))], fileName(doc), { type: "application/pdf" });
@@ -65,6 +68,7 @@ function message() {
   const sum = totals(doc), who = doc.toName ? `Hi ${doc.toName},` : "Hi,", me = doc.fromName, total = `${money(KIND === "invoice" ? sum.due : sum.total, doc.cur)} ${doc.cur}`;
   if (KIND === "receipt" || doc.done) return `${who}\n\nThank you for your payment of ${money(sum.total, doc.cur)} ${doc.cur}. Your ${KIND} ${doc.no} is attached.\n\n${me}`;
   if (KIND === "quote") return `${who}\n\nThank you for asking. Quote ${doc.no} for ${total} is attached${doc.due ? `, and it’s good until ${nice(doc.due)}` : ""}. Reply to this message if you’d like to go ahead, or if you want anything changed.\n\n${me}`;
+  if (KIND !== "invoice") return `${who}\n\n${title({ ...doc, fromName: "" })}${KIND === "delivery" ? "" : ` for ${total}`} is attached.${KIND === "order" ? `${doc.due ? ` We need it by ${nice(doc.due)}.` : ""} Please reply to confirm.` : KIND === "delivery" ? " Please check it against what you received." : doc.po ? ` It lowers what you owe on ${doc.po}.` : ""}\n\nThank you,\n${me}`;
   return `${who}\n\nInvoice ${doc.no} for ${total} is attached. ${doc.terms === "0" ? "It’s due on receipt." : doc.due ? `It’s due on ${nice(doc.due)}.` : ""}${doc.pay ? `\n\nHow to pay:\n${doc.pay}` : ""}\n\nThank you,\n${me}`;
 }
 function open(d, words) { doc = d; wasPaid = null; lastTotal = null; if (doc.title === document.body.dataset.title) doc.title = ""; show(); if (words) flash(words); }
@@ -84,10 +88,12 @@ for (const k of FIELDS) {
     paint();
   });
 }
-for (const r of document.querySelectorAll("[name=look], [name=color]")) r.onchange = () => { doc[r.name] = r.value; paint(); };
+for (const r of document.querySelectorAll("[name=look], [name=color]")) r.onchange = () => { doc[r.name] = r.value; showColor(); paint(); };
+$("own-color").oninput = e => { doc.color = e.target.value; for (const r of document.querySelectorAll("[name=color]")) r.checked = false; showColor(); paint(); };
+for (const k of ["sign", "accept"]) if ($("f-" + k)) $("f-" + k).onchange = e => { doc[k] = e.target.checked; paint(); };
 if ($("f-shipTax")) $("f-shipTax").onchange = e => { doc.shipTax = e.target.checked; paint(); };
 $("add").onclick = () => { const item = { d: "", q: "1", p: "", x: true }; doc.items.push(item); const li = addRow(item); li.classList.add("new"); li.querySelector(".what").focus(); paint(); };
-$("add-tax").onclick = () => { if (doc.taxes.length >= 6) return; doc.taxes.push({ n: "", r: "" }); doc.preset = $("f-preset").value = "own"; showTaxes(); $("taxes").lastChild.querySelector("input").focus(); };
+if ($("add-tax")) $("add-tax").onclick = () => { if (doc.taxes.length >= 6) return; doc.taxes.push({ n: "", r: "" }); doc.preset = $("f-preset").value = "own"; showTaxes(); $("taxes").lastChild.querySelector("input").focus(); };
 for (const b of document.querySelectorAll("[data-pdf]")) b.onclick = savePdf;
 $("print").onclick = () => { if (ready()) window.print(); };
 $("send").onclick = async () => {
@@ -101,6 +107,8 @@ $("new").onclick = () => { history.replaceState(null, "", location.pathname); op
 $("again").onclick = () => { const n = copyDoc(doc); putDoc(n); open(n, `${n.no} is ready, dated ${nice(n.date)}`); };
 if ($("to-invoice")) $("to-invoice").onclick = () => go(turnInto(doc, "invoice"), "Your quote is now an invoice");
 if ($("to-receipt")) $("to-receipt").onclick = () => { const r = turnInto(doc, "receipt"); if (!doc.done) { doc.done = true; doc.doneOn = day(); putDoc(doc); } go(r, "Receipt made, and the invoice is marked as paid"); };
+if ($("to-credit")) $("to-credit").onclick = () => go(turnInto(doc, "credit"), "Credit note made. Keep only the lines you are crediting.");
+if ($("to-delivery")) $("to-delivery").onclick = () => go(turnInto(doc, "delivery"), "Delivery note made, without prices");
 if ($("use-lines")) $("use-lines").onclick = () => { doc.items = doc.items.filter(used).concat(EXAMPLE.items.map(i => ({ d: i.d, q: i.q || "1", p: i.p, x: true }))); show(); flash("Added. Change the words and prices to match your job."); };
 if ($("peek")) $("peek").onclick = () => $("paper").scrollIntoView({ block: "start", behavior: calm() ? "auto" : "smooth" });
 $("logo").onchange = async e => {
@@ -112,6 +120,21 @@ $("logo").onchange = async e => {
   } catch { flash("That picture couldn’t be opened. Try a PNG or JPG."); } finally { URL.revokeObjectURL(url); }
 };
 $("logo-off").onclick = () => { logo = null; save("logo", null); $("logo-off").hidden = true; paint(); $("logo").focus(); };
+
+/* ---------- Signature, drawn with a finger or the mouse ---------- */
+$("sign-open").onclick = () => {
+  const box = make("dialog", null, "sign-box", { ariaLabel: "Draw your signature" }), c = make("canvas", null, "", { width: 900, height: 330 }), g = c.getContext("2d"), row = make("div", null, "btns"); let drawn = false, last = null, area = null;
+  const clean = () => { g.fillStyle = "#fff"; g.fillRect(0, 0, 900, 330); g.strokeStyle = "#14243c"; g.lineWidth = 7; g.lineCap = g.lineJoin = "round"; drawn = false; area = [900, 330, 0, 0]; }; clean();
+  const at = e => { const b = c.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * 900, (e.clientY - b.top) / b.height * 330]; };
+  const to = p => { g.beginPath(); g.moveTo(...last); g.lineTo(...p); g.stroke(); last = p; drawn = true; area = [Math.min(area[0], p[0]), Math.min(area[1], p[1]), Math.max(area[2], p[0]), Math.max(area[3], p[1])]; };
+  c.onpointerdown = e => { e.preventDefault(); c.setPointerCapture(e.pointerId); last = at(e); to(last); }; c.onpointermove = e => { if (last) for (const m of e.getCoalescedEvents?.() || [e]) to(at(m)); }; c.onpointerup = c.onpointercancel = () => { last = null; };
+  row.append(make("button", "Use it", "btn main", { type: "button", onclick: () => {
+    if (!drawn) return box.close(); const x = Math.max(0, area[0] - 12), y = Math.max(0, area[1] - 12), w = Math.min(900, area[2] + 12) - x, h = Math.min(330, area[3] + 12) - y, small = make("canvas", null, "", { width: Math.round(w / 1.5), height: Math.round(h / 1.5) }); small.getContext("2d").drawImage(c, x, y, w, h, 0, 0, small.width, small.height);
+    sign = { w: small.width, h: small.height, src: small.toDataURL("image/jpeg", .92) }; save("sign", sign); doc.sign = true; show(); box.close(); flash("Your signature is on the page");
+  } }), make("button", "Clear", "btn", { type: "button", onclick: clean }), make("button", "Cancel", "quiet", { type: "button", onclick: () => box.close() }));
+  box.append(make("h2", "Sign here"), c, make("p", "Use your finger, a pen or the mouse. It stays on this device.", "fine"), row); box.onclose = () => box.remove(); document.body.append(box); box.showModal();
+};
+$("sign-off").onclick = () => { sign = null; save("sign", null); doc.sign = false; show(); };
 
 /* ---------- Start ---------- */
 function start() {

@@ -57,14 +57,24 @@ function wrap(text, size, room, bold) {
 }
 
 /* ---------- Layout: a list of things to draw on each page ---------- */
-const COLORS = { green: "#00794f", blue: "#1d5fc4", purple: "#6a3fc0", coral: "#c93a2c", teal: "#0b7285", black: "#22272e" };
+const COLORS = { green: "#00794f", blue: "#1d5fc4", purple: "#6a3fc0", coral: "#c93a2c", teal: "#0b7285", navy: "#1f3a6e", pink: "#b8246b", orange: "#ad4b00", black: "#22272e" };
+// Any colour works: pale ones are made darker until white words on them are easy to read.
+function ink(c) {
+  if (COLORS[c]) return COLORS[c]; if (!/^#[0-9a-f]{6}$/i.test(c || "")) return COLORS.green;
+  let v = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); const light = () => { const [r, g, b] = v.map(n => (n /= 255) <= .03928 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+  while (1.05 / (light() + .05) < 4.6) v = v.map(n => Math.floor(n * .96)); return "#" + v.map(n => n.toString(16).padStart(2, "0")).join("");
+}
+const pale = c => "#" + [1, 3, 5].map(i => Math.round(255 - (255 - parseInt(c.slice(i, i + 2), 16)) * .13).toString(16).padStart(2, "0")).join("");
 const WORDS = {
   invoice: { title: "INVOICE", to: "Bill to", no: "Invoice no.", date: "Date", total: "Total", due: "Amount due" },
   quote: { title: "QUOTE", to: "Prepared for", no: "Quote no.", date: "Date", total: "Quote total", due: "Quote total" },
   receipt: { title: "RECEIPT", to: "Received from", no: "Receipt no.", date: "Date paid", total: "Total paid", due: "Total paid" },
+  order: { title: "PURCHASE ORDER", to: "Supplier", no: "Order no.", date: "Date", total: "Order total", due: "Order total" },
+  delivery: { title: "DELIVERY NOTE", to: "Deliver to", no: "Delivery no.", date: "Date", total: "", due: "" },
+  credit: { title: "CREDIT NOTE", to: "Credit to", no: "Credit no.", date: "Date", total: "Total credit", due: "Total credit" },
 };
-function layout(doc, logo, sample) {
-  const [W, H] = doc.size === "A4" ? [595, 842] : [612, 792], M = 48, R = W - M, INK = "#1c2733", SOFT = "#5c6875", LINE = "#d6dde3", color = COLORS[doc.color] || COLORS.green, words = WORDS[doc.kind], sum = totals(doc), cur = doc.cur;
+function layout(doc, logo, sample, sign) {
+  const [W, H] = doc.size === "A4" ? [595, 842] : [612, 792], M = 48, R = W - M, INK = "#1c2733", SOFT = "#5c6875", LINE = "#d6dde3", color = ink(doc.color), words = WORDS[doc.kind], sum = totals(doc), cur = doc.cur;
   const pages = []; let ops, y;
   const text = (s, x, yy, size, o = {}) => { if (s) ops.push({ t: "text", s: String(s), x, y: yy, size, b: !!o.b, c: o.c || INK, a: o.a || "l" }); };
   const line = (x1, x2, yy, c = LINE, w = .8) => ops.push({ t: "rect", x: x1, y: yy - w / 2, w: x2 - x1, h: w, c });
@@ -83,6 +93,12 @@ function layout(doc, logo, sample) {
     if (logo) { const [w, h] = box(130, 48); rect(M, 52 - h / 2 - 6, w + 12, h + 12, "#ffffff"); ops.push({ t: "img", x: M + 6, y: 52 - h / 2, w, h }); x += w + 26; }
     const ts = fit(title, 26, 230, true), room = R - width(title, ts, true) - 20 - x, ns = fit(name, 17, room, true);
     text(name, x, 58, ns, { b: true, c: "#ffffff" }); text(title, R, 61, ts, { b: true, c: "#ffffff", a: "r" }); y = 138;
+  } else if (doc.look === "soft") {
+    rect(0, 0, W, 112, pale(color)); rect(0, 112, W, 3, color); let x = M; if (logo) { const [w, h] = box(130, 48); rect(M, 56 - h / 2 - 6, w + 12, h + 12, "#ffffff"); ops.push({ t: "img", x: M + 6, y: 56 - h / 2, w, h }); x += w + 26; }
+    const ts = fit(title, 25, 240, true); text(title, R, 65, ts, { b: true, c: color, a: "r" }); text(name, x, 62, fit(name, 16, R - width(title, ts, true) - 20 - x, true), { b: true }); y = 146;
+  } else if (doc.look === "middle") {
+    let top = 40; if (logo) { const [w, h] = box(160, 46); ops.push({ t: "img", x: (W - w) / 2, y: 26, w, h }); top = 90; }
+    text(name, W / 2, top + 8, fit(name, 17, R - M, true), { b: true, a: "c" }); top += 26; const ts = fit(title, 12, 260, true), tw = width(title, ts, true) / 2 + 14; text(title, W / 2, top + 8, ts, { b: true, c: color, a: "c" }); line(M, W / 2 - tw, top + 4, color, 1.4); line(W / 2 + tw, R, top + 4, color, 1.4); y = top + 40;
   } else if (doc.look === "edge") {
     const ts = fit(title, 30, 300, true); text(title, M, 72, ts, { b: true, c: color });
     if (logo) { const [w, h] = box(150, 60); ops.push({ t: "img", x: R - w, y: 34, w, h }); } else text(name, R, 70, fit(name, 14, R - M - width(title, ts, true) - 24, true), { b: true, a: "r" });
@@ -101,29 +117,30 @@ function layout(doc, logo, sample) {
     return yy;
   };
   const mx = R - 160, tax = String(doc.taxNo || "").trim();
-  const one = column("From", name, [doc.fromInfo, tax && `${doc.taxLabel || "Tax no."} ${tax}`].filter(Boolean).join("\n"), M, 158), two = column(words.to, doc.toName || (doc.kind === "receipt" ? "Customer name" : "Client name"), doc.toInfo, M + 178, 160);
+  const one = column("From", name, [doc.fromInfo, tax && `${doc.taxLabel || "Tax no."} ${tax}`].filter(Boolean).join("\n"), M, 158), two = column(words.to, doc.toName || (doc.kind === "receipt" ? "Customer name" : doc.kind === "order" ? "Supplier name" : "Client name"), doc.toInfo, M + 178, 160);
   let my = y;
-  for (const [k, v, strong] of [[words.no, doc.no], [words.date, nice(doc.date)], ...(doc.kind === "receipt" ? [["Paid by", doc.method]] : [[doc.kind === "quote" ? "Valid until" : "Due", doc.terms === "0" && doc.kind === "invoice" ? "On receipt" : nice(doc.due), true]]), ...(doc.po ? [[doc.poLabel || "Reference", doc.po]] : [])]) {
+  for (const [k, v, strong] of [[words.no, doc.no], [words.date, nice(doc.date)], ...(doc.kind === "receipt" ? [["Paid by", doc.method]] : doc.kind === "delivery" || doc.kind === "credit" ? [] : [[{ quote: "Valid until", order: "Needed by" }[doc.kind] || "Due", doc.terms === "0" && doc.kind === "invoice" ? "On receipt" : nice(doc.due), true]]), ...(doc.po ? [[doc.poLabel || "Reference", doc.po]] : [])]) {
     if (!v) continue; text(k, mx, my, 9.5, { c: SOFT }); const room = 160 - width(k, 9.5) - 8; text(v, R, my, fit(v, 9.5, room, true), { b: true, a: "r" }); my += 16;
   }
   y = Math.max(one, two, my) + 18;
   // Lines
-  const END = H - 56, Q = R - 176, P = R - 88, descRoom = Q - 52 - M - 8;
-  const head = () => { rect(M, y, R - M, 24, color); for (const [s, x, a] of [["Description", M + 10, "l"], ["Qty", Q, "r"], ["Price", P, "r"], ["Amount", R - 10, "r"]]) text(s, x, y + 16, 9.5, { b: true, c: "#ffffff", a }); y += 24; };
+  const END = H - 56, Q = R - 176, P = R - 88, bare = doc.kind === "delivery", QX = bare ? R - 10 : Q, descRoom = QX - 52 - M - 8;
+  const head = () => { rect(M, y, R - M, 24, color); for (const [s, x, a] of [["Description", M + 10, "l"], ["Qty", QX, "r"], ...(bare ? [] : [["Price", P, "r"], ["Amount", R - 10, "r"]])]) text(s, x, y + 16, 9.5, { b: true, c: "#ffffff", a }); y += 24; };
   const turn = again => { frame(); y = 60; text(`${title} ${doc.no || ""}`.trim(), M, y - 8, 10, { b: true, c: SOFT }); y += 8; if (again) head(); };
   const rows = doc.items.map((i, n) => [i, sum.lines[n]]).filter(([i]) => used(i)); head();
   for (const [i, amount] of rows) {
-    const mark = sum.taxes.length && i.x === false ? " (no tax)" : "", all = wrap((String(i.d || "").trim() || "Item") + mark, 10, descRoom), q = tidy(quantity(i), 3), price = money(units(or0(i.p), cur), cur);
+    const mark = !bare && sum.taxes.length && i.x === false ? " (no tax)" : "", all = wrap((String(i.d || "").trim() || "Item") + mark, 10, descRoom), q = tidy(quantity(i), 3), price = money(units(or0(i.p), cur), cur);
     let first = true;
     for (let k = 0; k < all.length;) {   // a very long description may carry on to the next page
       if (y + Math.min(all.length - k, 3) * 13.5 + 14 > END) turn(true);
       const n = Math.min(all.length - k, Math.max(1, Math.floor((END - y - 14) / 13.5)));
       all.slice(k, k + n).forEach((l, j) => text(l, M + 10, y + 17 + j * 13.5, 10));
-      if (first) { text(q, Q, y + 17, fit(q, 10, 48), { a: "r" }); text(price, P, y + 17, fit(price, 10, 80), { a: "r" }); const s = money(amount, cur); text(s, R - 10, y + 17, fit(s, 10, 72, true), { a: "r", b: true }); first = false; }
+      if (first) { text(q, QX, y + 17, fit(q, 10, 48), { a: "r" }); if (!bare) { text(price, P, y + 17, fit(price, 10, 80), { a: "r" }); const s = money(amount, cur); text(s, R - 10, y + 17, fit(s, 10, 72, true), { a: "r", b: true }); } first = false; }
       y += n * 13.5 + 13; k += n; line(M, R, y);
     }
   }
   // Totals
+  if (bare) y += 26; else {
   const list = [];
   if (sum.off || sum.ship || sum.taxes.length) list.push(["Subtotal", money(sum.sub, cur)]);
   if (sum.off) list.push([doc.discKind === "$" ? "Discount" : `Discount ${tidy(or0(doc.disc), 2)}%`, money(-sum.off, cur)]);
@@ -137,6 +154,7 @@ function layout(doc, logo, sample) {
   const label = `${settled ? words.due : words.total} (${cur})`, big = money(settled ? sum.due : sum.total, cur); text(label, tx + 10, y + 21.5, 10.5, { b: true, c: "#ffffff" }); text(big, R - 10, y + 22.5, fit(big, 15, R - tx - 34 - width(label, 10.5, true), true), { b: true, c: "#ffffff", a: "r" });
   if (!sample && (doc.done || doc.kind === "receipt")) ops.push({ t: "stamp", s: "PAID", x: M + 128, y: Math.max(startY + 48, y - 2), size: 34, c: "#c93a2c", turn: -10, sub: doc.done && doc.doneOn && doc.kind === "invoice" ? nice(doc.doneOn) : "" });
   y += 34 + 26;
+  }
   // Words under the totals
   for (const [h, body] of [[doc.payLabel || "How to pay", doc.kind === "invoice" && doc.pay], ["Notes", doc.note]]) {
     const all = wrap(body || "", 9.5, R - M - 10); if (!all.length) continue;
@@ -145,8 +163,15 @@ function layout(doc, logo, sample) {
     for (const l of all) { if (y > END) { turn(false); y += 8; } text(l, M, y, 9.5); y += 13; }
     y += 12;
   }
+  // Signatures: mine on the right, and a line for the client on the left
+  const mine = doc.sign && sign, theirs = doc.accept && ["quote", "delivery", "order"].includes(doc.kind);
+  if (mine || theirs) {
+    if (y + 78 > END) turn(false); y += 58; const half = 210;
+    if (mine) { const k = Math.min(150 / sign.w, 46 / sign.h); ops.push({ t: "img", k: "Sign", x: R - half + 6, y: y - 3 - sign.h * k, w: sign.w * k, h: sign.h * k }); line(R - half, R, y, INK, .8); text(wrap(`Signed by ${name}`, 9, half)[0], R - half, y + 13, 9, { c: SOFT }); }
+    if (theirs) { line(M, M + half, y, INK, .8); text(doc.kind === "delivery" ? "Received by" : "Accepted by", M, y + 13, 9, { c: SOFT }); text("Date", M + half - 62, y + 13, 9, { c: SOFT }); }
+  }
   if (pages.length > 1) pages.forEach((p, n) => p.push({ t: "text", s: `Page ${n + 1} of ${pages.length}`, x: W / 2, y: H - 26, size: 8.5, c: SOFT, a: "c" }));
-  return { W, H, pages, logo, sum };
+  return { W, H, pages, pics: { Logo: logo, Sign: sign }, sum };
 }
 
 /* ---------- On screen ---------- */
@@ -159,7 +184,7 @@ function draw(plan) {
     svg.append(shape("rect", { width: plan.W, height: plan.H, fill: "#fff" }));
     for (const o of ops) {
       if (o.t === "rect") svg.append(shape("rect", { x: o.x, y: o.y, width: o.w, height: o.h, fill: o.c }));
-      else if (o.t === "img") svg.append(shape("image", { x: o.x, y: o.y, width: o.w, height: o.h, href: plan.logo.src }));
+      else if (o.t === "img") svg.append(shape("image", { x: o.x, y: o.y, width: o.w, height: o.h, href: plan.pics[o.k || "Logo"].src }));
       else if (o.t === "text") svg.append(shape("text", { x: o.x, y: o.y, "font-size": o.size, fill: o.c, "font-weight": o.b ? 700 : null, "text-anchor": { r: "end", c: "middle" }[o.a] }, o.s));
       else {
         const g = shape("g", { transform: `translate(${o.x} ${o.y}) rotate(${o.turn})` }), inner = shape("g", { class: o.bare ? null : "stamp" }), w = width(o.s, o.size, true), e = edge(o, w); g.append(inner);
@@ -195,7 +220,7 @@ function orders(plan, ops) {
   const H = plan.H, put = (s, x, y, size, b, c, a) => `BT /F${b ? 2 : 1} ${f(size)} Tf ${rgb(c)} rg ${f(x - (a === "r" ? 1 : a === "c" ? .5 : 0) * width(s, size, b))} ${f(y)} Td ${quote(s)} Tj ET`;
   return ops.map(o => {
     if (o.t === "rect") return `${rgb(o.c)} rg ${f(o.x)} ${f(H - o.y - o.h)} ${f(o.w)} ${f(o.h)} re f`;
-    if (o.t === "img") return `q ${f(o.w)} 0 0 ${f(o.h)} ${f(o.x)} ${f(H - o.y - o.h)} cm /Logo Do Q`;
+    if (o.t === "img") return `q ${f(o.w)} 0 0 ${f(o.h)} ${f(o.x)} ${f(H - o.y - o.h)} cm /${o.k || "Logo"} Do Q`;
     if (o.t === "text") return put(o.s, o.x, H - o.y, o.size, o.b, o.c, o.a);
     const r = -o.turn * Math.PI / 180, cos = Math.cos(r).toFixed(4), sin = Math.sin(r).toFixed(4), w = width(o.s, o.size, true), e = edge(o, w);
     return `q ${cos} ${sin} ${(-Math.sin(r)).toFixed(4)} ${cos} ${f(o.x)} ${f(H - o.y)} cm ${o.bare ? "" : `${rgb(o.c)} RG 3.5 w 1 j ${f(e.x)} ${f(-e.y - e.h)} ${f(e.w)} ${f(e.h)} re S `}${put(o.s, 0, -o.size * .33, o.size, true, o.c, "c")}${o.sub ? " " + put(o.sub, 0, -o.size * .73, 9.5, true, o.c, "c") : ""} Q`;
@@ -204,32 +229,32 @@ function orders(plan, ops) {
 // Names in scripts the PDF's built-in letters don't cover (Nepali, Arabic, Chinese…) are drawn as a sharp picture instead.
 async function picture(plan, ops) {
   const S = 3, c = document.createElement("canvas"), g = c.getContext("2d"); c.width = plan.W * S; c.height = plan.H * S; g.scale(S, S); g.fillStyle = "#fff"; g.fillRect(0, 0, plan.W, plan.H);
-  let logo; if (plan.logo) { logo = new Image(); logo.src = plan.logo.src; await logo.decode(); }
+  const pics = {}; for (const k in plan.pics) if (plan.pics[k]) { pics[k] = new Image(); pics[k].src = plan.pics[k].src; await pics[k].decode(); }
   const put = (s, x, y, size, b, color, a) => { g.font = `${b ? 700 : 400} ${size}px Helvetica, Arial, sans-serif`; g.fillStyle = color; g.textAlign = { l: "left", r: "right", c: "center" }[a]; g.fillText(s, x, y); };
   for (const o of ops) {
-    if (o.t === "rect") { g.fillStyle = o.c; g.fillRect(o.x, o.y, o.w, o.h); } else if (o.t === "img") g.drawImage(logo, o.x, o.y, o.w, o.h); else if (o.t === "text") put(o.s, o.x, o.y, o.size, o.b, o.c, o.a);
+    if (o.t === "rect") { g.fillStyle = o.c; g.fillRect(o.x, o.y, o.w, o.h); } else if (o.t === "img") g.drawImage(pics[o.k || "Logo"], o.x, o.y, o.w, o.h); else if (o.t === "text") put(o.s, o.x, o.y, o.size, o.b, o.c, o.a);
     else { g.save(); g.translate(o.x, o.y); g.rotate(o.turn * Math.PI / 180); const e = edge(o, width(o.s, o.size, true)); if (!o.bare) { g.strokeStyle = o.c; g.lineWidth = 3.5; g.strokeRect(e.x, e.y, e.w, e.h); } put(o.s, 0, o.size * .33, o.size, true, o.c, "c"); if (o.sub) put(o.sub, 0, o.size * .73, 9.5, true, o.c, "c"); g.restore(); }
   }
   return { w: c.width, h: c.height, data: bytes64(c.toDataURL("image/jpeg", .93)) };
 }
 async function pdf(plan, title) {
-  if (simple(plan)) return assemble(plan.W, plan.H, plan.pages.map(p => orders(plan, p)), plan.logo ? [{ name: "Logo", w: plan.logo.w, h: plan.logo.h, data: bytes64(plan.logo.src) }] : [], title);
+  if (simple(plan)) return assemble(plan.W, plan.H, plan.pages.map(p => orders(plan, p)), Object.entries(plan.pics).filter(([k, v]) => v && plan.pages.some(p => p.some(o => o.t === "img" && (o.k || "Logo") === k))).map(([name, v]) => ({ name, w: v.w, h: v.h, data: bytes64(v.src) })), title);
   const shots = []; for (const p of plan.pages) shots.push(await picture(plan, p));
   return assemble(plan.W, plan.H, shots.map((_, i) => `q ${plan.W} 0 0 ${plan.H} 0 0 cm /P${i} Do Q`), shots.map((s, i) => ({ ...s, name: "P" + i })), title);
 }
 
 /* ---------- What is saved ---------- */
-const PREFIX = { invoice: "INV-001", quote: "QUO-001", receipt: "REC-001" }, HOME = { invoice: "./", quote: "quote-maker.html", receipt: "receipt-maker.html" };
+const PREFIX = { invoice: "INV-001", quote: "QUO-001", receipt: "REC-001", order: "PO-001", delivery: "DEL-001", credit: "CR-001" }, HOME = { invoice: "./", quote: "quote-maker.html", receipt: "receipt-maker.html", order: "purchase-order.html", delivery: "delivery-note.html", credit: "credit-note.html" };
 const allDocs = () => { const d = load("docs", []); return Array.isArray(d) ? d.map(cleanDoc).filter(Boolean) : []; };
 const keepDocs = docs => save("docs", docs);
-const getLogo = () => { const l = load("logo", null); return l && l.w > 0 && l.h > 0 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(l.src) ? l : null; };
+const getSign = () => getLogo("sign"), getLogo = (key = "logo") => { const l = load(key, null); return l && l.w > 0 && l.h > 0 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(l.src) ? l : null; };
 // Only known fields of the right kind get in, whether from storage or from a backup file.
 function cleanDoc(d) {
   if (!d || typeof d !== "object" || !WORDS[d.kind] || !/^[\w-]{3,40}$/.test(d.id || "")) return null;
   const out = { id: d.id, kind: d.kind, items: [], taxes: [] }, t = v => v == null ? "" : String(v).slice(0, 5000), date = v => /^\d{4}-\d\d-\d\d$/.test(v) ? v : "";
   for (const k of ["no", "terms", "fromName", "fromInfo", "taxNo", "toName", "toInfo", "disc", "ship", "paid", "method", "note", "pay", "po", "poLabel", "title", "preset", "taxLabel"]) out[k] = t(d[k]);
   out.date = date(d.date) || day(); out.due = date(d.due); out.doneOn = date(d.doneOn); out.discKind = d.discKind === "$" ? "$" : "%"; out.cur = CURRENCY[d.cur] ? d.cur : "CAD";
-  out.color = COLORS[d.color] ? d.color : "green"; out.look = ["band", "line", "edge"].includes(d.look) ? d.look : "band"; out.size = d.size === "A4" ? "A4" : "Letter"; out.done = d.done === true; out.shipTax = d.shipTax !== false; out.changed = +d.changed || 0;
+  out.color = COLORS[d.color] || /^#[0-9a-f]{6}$/i.test(d.color || "") ? d.color : "green"; out.sign = d.sign === true; out.accept = d.accept === true; out.look = ["band", "line", "edge", "soft", "middle"].includes(d.look) ? d.look : "band"; out.size = d.size === "A4" ? "A4" : "Letter"; out.done = d.done === true; out.shipTax = d.shipTax !== false; out.changed = +d.changed || 0;
   if (Array.isArray(d.items)) out.items = d.items.slice(0, 400).filter(i => i && typeof i === "object").map(i => ({ d: t(i.d), q: t(i.q), p: t(i.p), x: i.x !== false }));
   if (Array.isArray(d.taxes)) out.taxes = d.taxes.slice(0, 6).filter(i => i && typeof i === "object").map(i => ({ n: t(i.n), r: t(i.r) }));
   return out;
@@ -244,18 +269,19 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 const blank = d => !d.toName.trim() && !d.items.some(used);
 function freshDoc(kind, base = {}) {
   const me = load("me", {}), terms = kind === "quote" ? "30" : me.terms ?? "14", today = day();
-  return cleanDoc({ fromName: me.fromName, fromInfo: me.fromInfo, taxNo: me.taxNo, taxLabel: me.taxLabel, pay: me.pay, note: (me.notes || {})[kind], cur: me.cur, color: me.color, look: me.look, size: me.size, taxes: me.taxes, preset: me.preset, method: "Cash", ...base,
+  return cleanDoc({ fromName: me.fromName, fromInfo: me.fromInfo, taxNo: me.taxNo, taxLabel: me.taxLabel, pay: me.pay, note: (me.notes || {})[kind], cur: me.cur, color: me.color, look: me.look, size: me.size, taxes: me.taxes, preset: me.preset, method: "Cash", sign: !!me.sign && !!getSign(), accept: kind === "delivery", ...base,
     items: base.items?.length ? base.items : [{ d: "", q: "1", p: "" }], id: newId(), kind, no: nextNo(kind), date: today, terms, due: /^\d+$/.test(terms) ? addDays(today, +terms) : addDays(today, 14), done: false, doneOn: "", paid: "" });
 }
 function putDoc(doc) { const docs = allDocs(), i = docs.findIndex(d => d.id === doc.id); doc.changed = Date.now(); if (i < 0) docs.push(doc); else docs[i] = doc; return keepDocs(docs); }
 const only = (d, keys) => Object.fromEntries(keys.map(k => [k, d[k]]));
-const CONTENT = ["fromName", "fromInfo", "taxNo", "taxLabel", "toName", "toInfo", "items", "disc", "discKind", "ship", "shipTax", "taxes", "preset", "cur", "color", "look", "size", "note", "pay", "po", "poLabel"];
+const CONTENT = ["fromName", "fromInfo", "taxNo", "taxLabel", "toName", "toInfo", "items", "disc", "discKind", "ship", "shipTax", "taxes", "preset", "cur", "color", "look", "size", "note", "pay", "po", "poLabel", "sign"];
 // The same work again, one month on. The new one is not paid and gets its own number.
 function copyDoc(d) {
-  const n = freshDoc(d.kind, only(d, CONTENT)); n.date = nextMonth(d.date); n.method = d.method; n.title = d.title; n.terms = d.terms;
+  const n = freshDoc(d.kind, only(d, CONTENT)); n.date = nextMonth(d.date); n.method = d.method; n.accept = d.accept; n.title = d.title; n.terms = d.terms;
   n.due = d.due ? (/^\d+$/.test(d.terms) ? addDays(n.date, +d.terms) : addDays(n.date, daysApart(d.date, d.due))) : ""; return n;
 }
 const turnInto = (d, kind) => { const keep = only(d, CONTENT.filter(k => k !== "note" && (k !== "pay" || d.pay))), n = freshDoc(kind, keep); n.po = d.no; n.poLabel = WORDS[d.kind].title[0] + WORDS[d.kind].title.slice(1).toLowerCase(); return n; };
 const standing = d => { if (d.kind !== "invoice") return ""; if (d.done || (totals(d).total > 0 && totals(d).due === 0)) return "paid"; return d.due && d.due < day() ? "late" : "owed"; };
 const fileName = d => `${WORDS[d.kind].title.toLowerCase()} ${d.no} ${d.toName}`.trim().replace(/[\\/:*?"<>|\s]+/g, "-").replace(/^-|-$/g, "").slice(0, 80) + ".pdf";
 const title = d => `${WORDS[d.kind].title[0]}${WORDS[d.kind].title.slice(1).toLowerCase()} ${d.no}${d.fromName ? " from " + d.fromName : ""}`;
+const cleanCost = c => c && typeof c === "object" && /^[\w-]{3,40}$/.test(c.id || "") && /^\d{4}-\d\d-\d\d$/.test(c.date) && +c.cents >= 0 ? { id: c.id, date: c.date, what: String(c.what || "").slice(0, 200), cat: String(c.cat || "Other").slice(0, 40), cents: Math.round(+c.cents), tax: Math.max(0, Math.round(+c.tax || 0)) } : null;
