@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Writes every page of Invoice Maker Shop. Change the words here, then run: python3 make-pages.py"""
 import json
+from datetime import date
 from html import escape
 from pathlib import Path
 
@@ -9,6 +10,7 @@ SITE = "https://invoicemaker.shop"  # change this if the site gets another addre
 REPO = "https://github.com/Sudee470/invoice-maker-shop"
 HERE = Path(__file__).parent
 ADS = '<meta name="google-adsense-account" content="ca-pub-5485156668753678">'
+INDEXNOW = "b7f2c94e1a6d4f0c8e35d7a190c6b2f4"  # tells Bing and others that a page changed
 VERIFY = ""  # the Google Search Console tag goes here
 LOGO = '<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path fill="#ffd23f" d="M9 5h17v22H9z" transform="rotate(8 17 16)"/><path fill="#fff" stroke="#08493a" stroke-width="2" stroke-linejoin="round" d="M5 3h18v26l-3-2.500-3 2.500-3-2.500-3 2.500-3-2.500L5 29z"/><path fill="none" stroke="#f0563f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="m9.500 14 3.500 3.500 6-7"/></svg>'
 
@@ -20,7 +22,8 @@ GROUPS = [
         ("rent-receipt", "Rent receipt", "For landlords and tenants"),
         ("purchase-order", "Purchase order", "Order from a supplier in writing"),
         ("delivery-note", "Delivery note", "What’s in the box, without prices"),
-        ("credit-note", "Credit note", "Refund or correct an invoice")]),
+        ("credit-note", "Credit note", "Refund or correct an invoice"),
+        ("invoice-template", "Invoice templates", "Word, Excel, Google and PDF files")]),
     ("Keep track", "teal", [
         ("my-documents", "My documents", "Who owes you, and what’s paid"),
         ("expense-tracker", "Expenses and profit", "What came in, what went out"),
@@ -36,6 +39,7 @@ GROUPS = [
         ("discount-calculator", "Discount calculator", "Sale price and what it costs you"),
         ("salary-to-hourly", "Salary to hourly", "Compare a job with your own rate")]),
     ("Invoices by trade", "sky", [
+        ("self-employed-invoice", "Self-employed invoice", "For hours worked, no company needed"),
         ("contractor-invoice", "Contractor invoice", "Labour, materials and deposits"),
         ("cleaning-invoice", "Cleaning invoice", "Regular visits and deep cleans"),
         ("photography-invoice", "Photography invoice", "Sessions, editing and usage"),
@@ -45,7 +49,9 @@ GROUPS = [
         ("how-to-write-an-invoice", "How to write an invoice", "What goes on it, step by step"),
         ("get-paid-on-time", "Get paid on time", "Reminder messages you can copy"),
         ("gst-hst-on-invoices", "GST/HST on invoices", "Canadian rates and rules"),
-        ("payment-terms", "Payment terms explained", "Net 30, due on receipt, deposits")]),
+        ("payment-terms", "Payment terms explained", "Net 30, due on receipt, deposits"),
+        ("invoice-numbers", "Invoice numbers", "Formats and examples you can copy"),
+        ("invoice-vs-receipt", "Invoice, receipt, quote or bill?", "Which one to send, and when")]),
 ]
 href = lambda n: "./" if n == "index" else n + ".html"
 listed = []
@@ -59,6 +65,8 @@ def tools(now=""):
     return '<section class="wrap" id="all"><h2>All the tools</h2><div class="groups">' + "".join(group(*g) for g in GROUPS) + "</div></section>"
 
 def faq(items): return '<section class="wrap faq"><h2>Common questions</h2>' + "".join(f"<h3>{q}</h3><p>{a}</p>" for q, a in items) + "</section>"
+def files(k, word):
+    return f'<ul class="files">' + "".join(f'<li><a href="files/{k}-template.{x}" download><b>{n}</b><span>{d}</span></a></li>' for x, n, d in [("docx", "Word", f"Edit it in Word or Google Docs"), ("xlsx", "Excel", "Adds up the total for you, also in Google Sheets"), ("pdf", "Printable PDF", f"Print this {word} and fill it in by hand")]) + "</ul>"
 def block(title, body): return f'<section class="wrap words"><h2>{title}</h2>{body}</section>'
 def grid(head, rows, cls=""): return f'<div class="scroll"><table class="{cls}"><thead><tr>' + "".join(f'<th scope="col">{h}</th>' for h in head) + "</tr></thead><tbody>" + "".join("<tr>" + "".join(f'<th scope="row">{c}</th>' if i == 0 else f"<td>{c}</td>" for i, c in enumerate(r)) + "</tr>" for r in rows) + "</tbody></table></div>"
 
@@ -162,10 +170,10 @@ STORY = '''<section class="wrap story"><h2>From quote to paid</h2><p>One job, th
 <li><div class="leaf bill" aria-hidden="true"><b>Invoice</b><i></i><i></i><i></i><u></u></div><h3>Turn it into an invoice</h3><p>One tap when they say yes. The lines, prices and tax come along.</p></li>
 <li><div class="leaf paid" aria-hidden="true"><b>Receipt</b><i></i><i></i><i></i><u></u><em>PAID</em></div><h3>Stamp it paid</h3><p>Mark it paid when the money arrives, and send a receipt.</p></li></ol></section>'''
 
-doc("index", "Free invoice maker: create and download a PDF invoice", "Make a professional invoice in a minute and download it as a PDF. Free, no sign-up and no watermark, with Canadian GST/HST, your logo and saved clients.",
+doc("index", "Free invoice maker and generator: PDF, no sign-up", "Free invoice generator for freelancers and small businesses in Canada and beyond. Add your logo and GST/HST, and download a PDF. No sign-up, no watermark.",
     "Free invoice maker", "Fill it in, watch it appear, download the PDF. No sign-up and no watermark.", "invoice",
     sample([("Website design, home page", "1", "850"), ("Extra pages", "4", "120"), ("Photo editing (hours)", "3", "55")], "Client name", "45 Sample Avenue\nOttawa, ON", pay="E-transfer to hello@example.com", note="Thank you for your business."),
-    STORY + tools("index") + faq([
+    STORY + tools("index") + block("How to make an invoice", '<ol><li>Type your business name and your client’s name.</li><li>Add a line for each thing you did, with a quantity and a price.</li><li>Pick your province for GST/HST, or “No tax” if you aren’t registered.</li><li>Choose when it’s due and say how to pay you.</li><li>Download the PDF, or press “Send” to email it.</li></ol><p>Would you rather use your own software? Get the <a href="invoice-template.html">free invoice template for Word, Excel and Google Docs</a>. New to this? Read <a href="how-to-write-an-invoice.html">how to write an invoice</a>.</p>') + faq([
         ("Is it really free?", "Yes. You can make as many invoices as you like, with your own logo, and nothing is added to your PDF."),
         ("Where are my invoices kept?", "In this browser, on this device. We never see them. If you clear your browser’s data they go too, so save a backup from <a href=\"my-documents.html\">My documents</a> now and then. You can also use it to move to another device."),
         ("Can I send the same invoice every month?", "Yes. Open the last one and press “Copy for next month”. You get a new number and new dates, and everything else stays."),
@@ -173,35 +181,35 @@ doc("index", "Free invoice maker: create and download a PDF invoice", "Make a pr
         ("Do I have to charge GST or HST?", "In Canada, most small businesses have to register once their taxable sales pass $30,000 over four calendar quarters in a row. Until you’re registered, choose “No tax”. <a href=\"gst-hst-on-invoices.html\">See the rates and rules</a>."),
         ("Does it work on my phone?", "Yes, on phones, iPads and computers. Once you’ve opened it, it also works without internet. On iPhone, tap Share and then “Add to Home Screen” to keep it like an app."),
     ]))
-doc("quote-maker", "Free quote and estimate maker with PDF download", "Make a clear quote or estimate, download it as a PDF, and turn it into an invoice in one tap when your client says yes. Free, with no sign-up.",
+doc("quote-maker", "Free quote maker and estimate template (PDF, Word, Excel)", "Make a clear quote or estimate, download it as a PDF, and turn it into an invoice in one tap when your client says yes. Free, with no sign-up.",
     "Quote and estimate maker", "Give a clear price now. Turn it into an invoice later with one tap.", "quote",
     sample([("Paint living room, two coats", "1", "640"), ("Paint and supplies", "1", "145"), ("Repair small wall cracks (hours)", "2", "50")], "Client name", "45 Sample Avenue\nOttawa, ON", note="Moving large furniture is not included. Work can start two weeks after you accept."),
-    block("What to put on a quote", "<ul><li>What you’ll do, line by line, so the client can see what they’re paying for.</li><li>What is not included. This avoids most arguments later.</li><li>How long the price is good for. Material costs change, and 30 days is common.</li><li>When you can start, and whether you need a deposit first.</li></ul>") + faq([
+    block("Free quote template for Word, Excel and PDF", "<p>Would you rather fill in a file? These are free to use and change.</p>" + files("quote", "quote")) + block("What to put on a quote", "<ul><li>What you’ll do, line by line, so the client can see what they’re paying for.</li><li>What is not included. This avoids most arguments later.</li><li>How long the price is good for. Material costs change, and 30 days is common.</li><li>When you can start, and whether you need a deposit first.</li></ul>") + faq([
         ("What’s the difference between a quote and an estimate?", "People use a quote for a fixed price and an estimate for a best guess that may change. Say which one yours is in the notes."),
         ("What happens when my client says yes?", "Press “Turn into an invoice”. Everything is copied to a new invoice, with the quote number on it."),
         ("Should I ask for a deposit?", "Many trades do for larger jobs, to cover materials. Write the amount and when it’s due in the notes, then enter it as “Already paid” on the invoice."),
     ]) + tools("quote-maker"))
-doc("receipt-maker", "Free receipt maker: make a receipt and download a PDF", "Give your customers a clear receipt for a payment you received. Add your logo, tax and how they paid, then download it as a PDF. No sign-up.",
+doc("receipt-maker", "Free receipt maker and receipt template (PDF, Word, Excel)", "Give your customers a clear receipt for a payment you received. Add your logo, tax and how they paid, then download it as a PDF. No sign-up.",
     "Receipt maker", "Your customer paid you. Give them a tidy receipt as proof.", "receipt",
     sample([("Haircut and styling", "1", "60"), ("Shampoo, 300 ml", "1", "18")], "Customer name", method="Debit card", note="Thank you, and see you next time."),
-    block("What a receipt needs", "<ul><li>Your business name and how to reach you.</li><li>The date the money arrived, and how it was paid.</li><li>What was bought, the tax, and the total.</li><li>Your GST/HST number, if you charge that tax in Canada.</li></ul><p>Only make receipts for payments that you really received. A made-up receipt used for an expense claim, a refund or a tax return is fraud.</p>") + faq([
+    block("Free receipt template for Word, Excel and PDF", "<p>Print the PDF and keep a few beside the till, or change the Word file to suit you.</p>" + files("receipt", "receipt")) + block("What a receipt needs", "<ul><li>Your business name and how to reach you.</li><li>The date the money arrived, and how it was paid.</li><li>What was bought, the tax, and the total.</li><li>Your GST/HST number, if you charge that tax in Canada.</li></ul><p>Only make receipts for payments that you really received. A made-up receipt used for an expense claim, a refund or a tax return is fraud.</p>") + faq([
         ("Is a receipt the same as an invoice?", 'No. An invoice asks for money. A receipt shows that it was paid. If you haven’t been paid yet, <a href="./">make an invoice</a>.'),
         ("How long should I keep my copies?", "In Canada, keep business records for at least six years from the end of the last tax year they relate to. Other countries have their own rules."),
         ("Can I make a receipt from an invoice?", "Yes. Open the invoice and press “Make a receipt”. It copies everything and marks the invoice as paid."),
     ]) + tools("receipt-maker"))
-doc("rent-receipt", "Free rent receipt maker for landlords, with PDF", "Make a rent receipt with the tenant’s name, the address, the period and the amount paid. Download it as a PDF or print it. Free, with no sign-up.",
+doc("rent-receipt", "Free rent receipt template for Ontario and Canada (PDF)", "Make a rent receipt online with the tenant, address, month and amount, and download the PDF. For landlords in Ontario and the rest of Canada. Free.",
     "Rent receipt maker", "Name, address, month and amount. That’s all it takes.", "receipt",
     sample([("Rent for January", "1", "1650"), ("Parking space", "1", "75")], "Tenant name", "Unit 4, 45 Sample Avenue\nOttawa, ON", fromName="Landlord name", method="E-transfer"),
-    block("What to write on a rent receipt", "<ul><li>The landlord’s name, and the name of the tenant who paid.</li><li>The full address of the rental, with the unit number.</li><li>The period it covers, such as “Rent for January 2027”.</li><li>The amount, the date it was paid and how.</li></ul>") + faq([
-        ("Does a landlord have to give a receipt?", "It depends on where you live. In Ontario, for example, a landlord must give a tenant or former tenant a rent receipt for free if they ask for one."),
+    block("What to write on a rent receipt", "<ul><li>The landlord’s name, and the name of the tenant who paid.</li><li>The full address of the rental, with the unit number.</li><li>The period it covers, such as “Rent for January 2027”.</li><li>The amount, the date it was paid and how.</li><li>The landlord’s signature. Press “Add my signature” to draw it.</li></ul>") + block("Rent receipts in Ontario", '<p>In Ontario, if a tenant asks for a receipt for rent, a rent deposit or another charge, the landlord has to give one and can’t charge for it. A former tenant can also ask, up to 12 months after the tenancy ended. This comes from the <a href="https://tribunalsontario.ca/documents/ltb/Brochures/A%20Guide%20to%20the%20Residential%20Tenancies%20Act.html">Landlord and Tenant Board’s guide</a>.</p><p>Tenants often need receipts at tax time to show how much rent they paid. One receipt for the whole year is easier for everyone than twelve.</p>') + faq([
+        ("Does a landlord have to give a receipt?", "In Ontario, yes, if the tenant asks. Other provinces have their own rules, so check with your province’s rental office."),
         ("Can one receipt cover the whole year?", "Yes, if all the rent was paid. Write the period in the description, put 12 in the quantity and the monthly rent as the price."),
         ("How do I make next month’s?", "Press “Copy for next month”, then change the month in the description."),
     ]) + tools("rent-receipt"), rent=True, heading="RENT RECEIPT")
 
-doc("purchase-order", "Free purchase order maker with PDF download", "Make a purchase order with your own number, prices, tax and delivery date, then send it to your supplier as a PDF. Free, with no sign-up.",
+doc("purchase-order", "Free purchase order template: PDF, Word and Excel", "Make a purchase order with your own number, prices, tax and delivery date, then send it to your supplier as a PDF. Free, with no sign-up.",
     "Purchase order maker", "Put your order in writing, so you get what you asked for.", "order",
     sample([("Cotton T-shirts, black, medium", "50", "6.40"), ("Printing, one colour", "50", "2.10"), ("Delivery to shop", "1", "35")], "Supplier name", "200 Sample Road\nMississauga, ON", note="Please write the order number on your invoice and on the box."),
-    block("Why use a purchase order?", "<p>It says exactly what you’re buying, how many, at what price and by when. If the wrong thing arrives or the bill is higher than you agreed, you have it in writing.</p><ul><li>Give each order its own number, and ask the supplier to put it on their invoice.</li><li>Include sizes, colours and part numbers.</li><li>Say where and when it should be delivered.</li></ul>") + faq([
+    block("Free purchase order template for Word, Excel and PDF", "<p>Fill in the form above, or download a file and use your own software.</p>" + files("purchase-order", "order")) + block("Why use a purchase order?", "<p>It says exactly what you’re buying, how many, at what price and by when. If the wrong thing arrives or the bill is higher than you agreed, you have it in writing.</p><ul><li>Give each order its own number, and ask the supplier to put it on their invoice.</li><li>Include sizes, colours and part numbers.</li><li>Say where and when it should be delivered.</li></ul>") + faq([
         ("Is a purchase order the same as an invoice?", "No. The buyer sends a purchase order to ask for goods. The seller sends an invoice to ask for money."),
         ("Does a small business need them?", "Not always. They’re worth it for larger orders, new suppliers, or when more than one person buys things."),
         ("Do I add tax?", "If your supplier charges it, yes, so that the total matches the invoice you’ll get."),
@@ -223,6 +231,10 @@ doc("credit-note", "Free credit note maker: correct or refund an invoice", "Make
     ]) + tools("credit-note"))
 
 TRADES = [
+    ("self-employed-invoice", "Self-employed", "Self-employed invoice template for hours worked (PDF)", "An invoice for self-employed people and freelancers with no company. Bill for hours worked, days or jobs, and download the PDF free. No sign-up.", "Bill for your hours in your own name. You don’t need a company.",
+     [("Office cover, January 5 to 9 (hours)", "32", "28"), ("Extra Saturday shift (hours)", "6", "35"), ("Parking, receipt attached", "1", "18")], "Thank you for the work.",
+     "<ul><li><b>Use your own name.</b> If you don’t have a business name, your legal name is fine at the top.</li><li><b>Keep your SIN off the invoice.</b> Invoices get forwarded and filed. If a client needs your SIN for a T4A tax slip, give it to them separately.</li><li><b>Show the dates and hours.</b> One line for each week is easy to check.</li><li><b>Don’t add GST/HST unless you’re registered.</b> Many people who are just starting aren’t.</li><li><b>Set some money aside.</b> Nobody takes tax off this payment for you.</li></ul>",
+     [("Can I send an invoice without a business?", "Yes. If you work for yourself, you can invoice in your own name. Check with your province whether you need to register a business name."), ("How do I invoice for hours worked?", 'Add up your time in the <a href="timesheet-calculator.html">timesheet</a> and press “Put on an invoice”. Each day becomes a line with your rate.'), ("What if my client never pays?", 'Start with a friendly note. There are four <a href="get-paid-on-time.html">reminder emails you can copy</a>.')]),
     ("contractor-invoice", "Contractor", "Free contractor invoice template with PDF download", "A contractor invoice you can fill in online: labour, materials, deposits and tax worked out for you. Download the PDF free, with no sign-up.", "Labour, materials and the deposit, all added up for you.",
      [("Remove old deck and take away", "1", "480"), ("Build cedar deck, labour (hours)", "26", "65"), ("Cedar boards and hardware", "1", "1890"), ("City permit", "1", "150")], "Balance is due when the work is finished.",
      "<ul><li><b>Split labour and materials.</b> Clients ask about it, and it helps you see where your money goes.</li><li><b>Name the job and the address</b> in the client box, so an invoice for one site isn’t mixed up with another.</li><li><b>Show the deposit.</b> Put it in “Already paid”, and only the balance is asked for.</li><li><b>List changes on their own lines.</b> If the client added work halfway through, write “Added:” and the date they agreed.</li></ul>",
@@ -245,7 +257,7 @@ TRADES = [
      [("Should I charge by visit or by month?", "By visit is fair when the weather decides the work. A monthly price gives you steady income and gives the client no surprises."), ("What about a deposit for plants?", "It’s common to ask for the cost of plants and materials first. Enter it as “Already paid” on the final invoice.")]),
 ]
 for name, trade, title, about, lead, items, note, tips, qs in TRADES:
-    doc(name, title, about, f"{trade} invoice", lead, "invoice", sample(items, "Client name", "45 Sample Avenue\nOttawa, ON", note=note), block(f"Tips for {'an' if trade[0] in 'AEIOU' else 'a'} {trade.lower()} invoice", tips) + faq(qs) + tools(name), trade=True)
+    doc(name, title, about, f"{trade} invoice", lead, "invoice", sample(items, "Client name", "45 Sample Avenue\nOttawa, ON", note=note), block(f"Tips for a {trade.lower()} invoice", tips) + faq(qs) + tools(name), trade=True)
 
 page("my-documents", "My documents: invoices, quotes and receipts", "Every invoice, quote and receipt you made on this device, with who still owes you and what has been paid.", "My documents", "Everything you’ve made on this device.",
      NOJS + '''<div class="tiles"><div><small>Waiting to be paid</small><strong id="owed">$0.00</strong></div><div><small>Overdue</small><strong id="late">$0.00</strong></div><div><small>Paid this year</small><strong id="earned">$0.00</strong></div></div>
@@ -376,6 +388,26 @@ guide("payment-terms", "Payment terms explained: net 30, due on receipt, 2/10", 
 <h2>Wording you can use</h2><div class="msg"><div><h3>For the notes on your invoice</h3><button type="button" class="btn" data-copy="t0">Copy</button></div><p id="t0">Payment is due within 14 days of the invoice date. Late payments are charged interest of 1.5% a month (18% a year). Please write the invoice number on your payment.</p></div><p>Use the late payment line only if your client agreed to it. In Canada, always include the yearly rate. The <a href="late-fee-calculator.html">late fee calculator</a> explains why.</p>
 <p>To set terms on an invoice, pick “Due in” in the <a href="./">invoice maker</a>, and the date is worked out for you.</p>''')
 
+page("invoice-template", "Free invoice template for Canada: Word, Excel, PDF", "Download a free invoice template for Word, Excel, Google Docs, Google Sheets or print. Has space for GST/HST and adds up the total. No sign-up.", "Free invoice templates", "Word, Excel, Google Docs or paper. Free to use and change.", '<h2>Download the invoice template</h2>' + files("invoice", "invoice") + '''<p>Each one has your details, your client’s, room for your lines, tax, any deposit and how to pay. The Excel file works out the amounts, the tax and the total.</p>
+<h2>Or make it online, faster</h2><p>The <a href="./">invoice maker</a> does the numbering, dates and tax for you, remembers your clients, and gives you a clean PDF. It’s free too.</p><p><a class="btn main" href="./">Open the invoice maker</a></p>
+<h2>How to use the template in Google Docs or Sheets</h2><ol><li>Download the Word or Excel file.</li><li>Open <a href="https://drive.google.com/">Google Drive</a>, press <b>New</b>, then <b>File upload</b>, and pick it.</li><li>Open it from the list. Google shows it in Docs or Sheets.</li><li>When it’s filled in, choose <b>File</b>, <b>Download</b>, <b>PDF</b>.</li></ol>
+<h2>Using it in Canada</h2><ul><li>In the Excel file, type your rate in the yellow tax box: 13 for Ontario, 15 for New Brunswick, Newfoundland and Labrador or Prince Edward Island, 14 for Nova Scotia, or 5 where only GST applies.</li><li>In British Columbia, Saskatchewan, Manitoba and Quebec there’s a second, provincial tax. The <a href="./">invoice maker</a> shows both on their own lines.</li><li>If you aren’t registered for GST/HST, leave the rate at 0 and delete the line for the number.</li></ul><p>See <a href="gst-hst-on-invoices.html">what the CRA wants on an invoice</a>.</p>
+<h2>Other templates</h2><ul><li><a href="receipt-maker.html">Receipt template</a></li><li><a href="quote-maker.html">Quote and estimate template</a></li><li><a href="purchase-order.html">Purchase order template</a></li><li><a href="rent-receipt.html">Rent receipt template</a></li></ul>
+<h2>Before you send it</h2><p>Always send a PDF, not the Word or Excel file. It looks the same on every device, and nobody can change a number by accident.</p>''', kind="guide", below=tools("invoice-template"))
+guide("invoice-numbers", "Invoice numbers: formats and examples you can copy", "How to number invoices: simple formats with examples, where to start, what to do after a mistake, and how it works with several clients.", "Invoice numbers", "What they’re for, and five formats you can copy.", '''
+<p>An invoice number is a name for one bill. It lets you and your client find it, match the payment to it and prove that it was sent. The only firm rule for yourself is this: <b>use each number once</b>.</p><h2>Formats you can copy</h2>''' + grid(["Format", "Example", "Good for"], [("Simple count", "INV-001, INV-002", "Almost everyone starting out"), ("Year and count", "2027-001, 2027-002", "Seeing the year at a glance"), ("Year, month and count", "202701-01", "Many invoices each month"), ("Client and count", "ABC-001", "A few regular clients"), ("Project and count", "DECK-01, DECK-02", "Jobs billed in stages")], "wide") + '''
+<h2>Where should I start?</h2><p>INV-001 is fine. If you’d rather not show that you’re new, start at 1001. Then go up by one each time.</p>
+<h2>Do the numbers have to be in order?</h2><p>Keep them in order without gaps if you can. If a tax office ever checks your records, a missing number raises a question you’ll have to answer. Some countries require it, so check your own rules.</p>
+<h2>What if I make a mistake?</h2><ul><li><b>You haven’t sent it:</b> fix it and keep the number.</li><li><b>You’ve sent it:</b> don’t reuse the number for something else. Cancel it with a <a href="credit-note.html">credit note</a>, then send a new invoice with the next number.</li></ul>
+<h2>Is an invoice number the same as a PO number?</h2><p>No. You choose the invoice number. The client gives you the PO number, and larger companies want both on the page.</p>
+<p>The <a href="./">invoice maker</a> counts up by itself from whatever format you type first, and warns you if a number was used before.</p>''')
+guide("invoice-vs-receipt", "Invoice vs receipt vs quote vs bill: the difference", "An invoice asks for money, a receipt proves it was paid, and a quote gives the price first. See which one to send, with a simple table.", "Invoice, receipt, quote or bill?", "An invoice asks for money. A receipt shows that it was paid.", grid(["Document", "What it says", "When to send it"], [("Quote", "This is what it will cost", "Before the work"), ("Estimate", "This is about what it will cost", "Before the work, when you can’t be sure"), ("Purchase order", "We want to buy this", "The buyer sends it, before the work"), ("Invoice", "Please pay this by this date", "After the work, or at each stage"), ("Bill", "The same as an invoice", "It’s what the person paying calls it"), ("Delivery note", "This is what’s in the box", "With the goods"), ("Receipt", "You paid this on this date", "After the money arrives"), ("Credit note", "We owe you this back", "After a return or a mistake"), ("Statement", "All your invoices and what’s still open", "Each month, for regular clients")], "wide") + '''
+<h2>Invoice vs receipt</h2><p>The difference is time. An <a href="./">invoice</a> comes before the payment and has a due date. A <a href="receipt-maker.html">receipt</a> comes after it and says how it was paid. If someone pays you on the spot, you can skip the invoice and give them only a receipt.</p>
+<h2>Is an invoice proof of payment?</h2><p>No, it only shows that you asked. Once it’s paid, send a receipt or a copy of the invoice marked as paid.</p>
+<h2>Invoice vs quote</h2><p>A <a href="quote-maker.html">quote</a> is an offer, so nobody owes anything yet. When the client says yes and the work is done, the same lines go on the invoice.</p>
+<h2>Invoice vs purchase order</h2><p>They go in opposite directions. The buyer sends a <a href="purchase-order.html">purchase order</a> to the seller, and the seller sends an invoice back with the order number on it.</p>
+<h2>An example from start to finish</h2><ol><li>You send Ana a quote for $900 to paint her kitchen.</li><li>She says yes and pays a $200 deposit. You give her a receipt for $200.</li><li>You finish, and send an invoice for $900 that shows $200 already paid and $700 due.</li><li>She pays the $700, and you send a receipt.</li></ol>''')
+
 page("about", "About Invoice Maker Shop and who made it", "Who made Invoice Maker Shop, where the tax rates and rules come from, and how to report a problem with a tool.", "About", "", f'''<p>Invoice Maker Shop is a set of free tools for people who work for themselves: invoices, quotes, receipts, purchase orders, expenses, and the sums behind a fair price.</p>
 <p>It was made by Sudeep Bhattarai, an IT support specialist in Waterloo, Ontario. <a href="https://sudeepbhattarai.pages.dev/">See Sudeep’s portfolio</a>.</p>
 <h2>Where the rules come from</h2><p>The Canadian tax rates and invoice rules come from the <a href="{CRA}charge-collect-which-rate/calculator.html">Canada Revenue Agency</a>, and the interest rule from the <a href="https://laws-lois.justice.gc.ca/eng/acts/I-15/section-4.html">Interest Act</a>. They were last checked in December 2026. The site isn’t connected to the government, and it doesn’t give legal or tax advice.</p>
@@ -386,10 +418,11 @@ page("privacy", "Privacy at Invoice Maker Shop", "What Invoice Maker Shop does w
 <h2>Ads and cookies</h2><p>Invoice Maker Shop is free, and plans to show ads from Google AdSense to help pay for it. There are no ads yet, and today the site sets no cookies and has no analytics.</p><p>When ads start, this is how they work:</p><ul><li>Google and other advertising companies use cookies to show ads based on your visits to this website and others.</li><li>To show and measure ads, they receive details such as your IP address, browser type and the page you are on.</li><li>You can turn off personalised ads from Google in <a href="https://adssettings.google.com/">Google’s ad settings</a>, and from many other companies at <a href="https://optout.aboutads.info/">aboutads.info</a>.</li></ul><p>Google explains more in <a href="https://policies.google.com/technologies/partner-sites">how it uses information from sites that use its services</a>. We never give advertisers what you type.</p>''', kind="plain")
 page("404", "Page not found", "This page doesn’t exist.", "Page not found", "", '<p>This address doesn’t lead anywhere. <a href="/">Go to the invoice maker</a>.</p>', kind="plain")
 
-(HERE / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"<url><loc>{u}</loc></url>\n" for u in listed) + "</urlset>\n")
-(HERE / "_redirects").write_text("/invoice-maker / 301\n/invoice-generator / 301\n/estimate-maker /quote-maker 301\n")
+(HERE / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"<url><loc>{u}</loc><lastmod>{date.today()}</lastmod></url>\n" for u in listed) + "</urlset>\n")
+(HERE / "_redirects").write_text("/invoice-maker / 301\n/invoice-generator / 301\n/estimate-maker /quote-maker 301\n/invoice-templates /invoice-template 301\n/receipt-template /receipt-maker 301\n/quote-template /quote-maker 301\n")
 (HERE / "icon.svg").write_text(LOGO.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '))
 (HERE / "site.webmanifest").write_text(json.dumps({"name": NAME, "short_name": "Invoice Maker", "description": "Invoices, quotes, receipts and price calculators.", "start_url": "/", "display": "standalone", "background_color": "#eefaf3", "theme_color": "#0b7a55", "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}, {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}, indent=1))
+(HERE / f"{INDEXNOW}.txt").write_text(INDEXNOW)
 (HERE / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n")
 names = [n for g in GROUPS for n, _, _ in g[2]]
 start = ["/"] + ["/" + n for n in names if n != "index"] + ["/style.css", "/core.js", "/paper.js", "/docs.js", "/books.js", "/calc.js", "/money.js", "/font.woff2"]

@@ -1,3 +1,6 @@
 /invoice-maker / 301
 /invoice-generator / 301
 /estimate-maker /quote-maker 301
+/invoice-templates /invoice-template 301
+/receipt-template /receipt-maker 301
+/quote-template /quote-maker 301
